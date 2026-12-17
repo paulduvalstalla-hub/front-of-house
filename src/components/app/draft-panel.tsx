@@ -3,13 +3,14 @@
 import { useChat } from "@ai-sdk/react";
 import { useState, type FormEvent } from "react";
 import { StatusIcon } from "@/components/status";
-import type { DemoReview } from "@/lib/demo-reviews";
+import { AUTO_POST_MIN_STARS, AUTO_POST_SENTIMENT, autopilotMayPost } from "@/lib/autopilot";
 import type { ReplyDraft } from "@/lib/reply-tool";
-import { AUTO_POST_MIN_STARS, AUTO_POST_SENTIMENT, useDesk, type DeskMessage } from "./desk-store";
-import { CheckIcon, HoldIcon } from "./icons";
-import { ListingPreview } from "./listing-preview";
+import { platformName, type Review } from "@/lib/reviews";
+import { OWNER } from "@/lib/workspace";
+import { useDesk, type DeskMessage } from "./desk-store";
+import { CheckIcon } from "./icons";
+import { Dots } from "./review-bits";
 import { riskMeta } from "./risk";
-import { useNow } from "./use-now";
 
 const REVISIONS = [
   { label: "Shorter", prompt: "Make the reply shorter." },
@@ -50,13 +51,89 @@ function Skeleton({ w }: { w: string }) {
   return <span className="skeleton block h-3 rounded-full" style={{ width: w }} />;
 }
 
-export function DraftPanel({ review }: { review: DemoReview }) {
+/** What Autopilot would do with this reply. It needs the owner's access, so here it only says so. */
+export function AutopilotNote({ draft, review }: { draft: LooseDraft; review: Review }) {
+  if (autopilotMayPost(draft, review.stars)) {
+    return (
+      <p className="text-[13px] text-smoke">
+        <span className="text-sage">Safe for Autopilot.</span> A happy guest, {review.stars} stars, nothing risky. With the
+        owner&rsquo;s access, this reply could post on its own.
+      </p>
+    );
+  }
+  if (
+    draft.risk === "ready" &&
+    draft.sentiment &&
+    draft.sentiment !== AUTO_POST_SENTIMENT &&
+    review.stars >= AUTO_POST_MIN_STARS
+  ) {
+    return (
+      <p className="text-[13px] text-smoke">
+        <span className="text-lamp">Not for Autopilot.</span> It has {review.stars} stars, but the agent reads the
+        guest&rsquo;s mood as {draft.sentiment}, so a person should check it.
+      </p>
+    );
+  }
+  return null;
+}
+
+/** Copies the reply and, for a review that came from a site, opens it there. */
+export function CopyReply({
+  review,
+  reply,
+  held,
+}: {
+  review: Review;
+  reply: string;
+  held: boolean;
+}) {
+  const [copied, setCopied] = useState(false);
+  const site = platformName(review.platform);
+  const label = review.url
+    ? held
+      ? `The owner approved: copy and open ${site}`
+      : `Copy reply and open ${site}`
+    : held
+      ? "The owner approved: copy reply"
+      : "Copy reply";
+  const className = held
+    ? "rounded-lg border border-line-strong px-4 py-2 text-[14px] text-smoke hover:text-linen"
+    : "flex items-center gap-2 rounded-lg bg-linen px-4 py-2 text-[14px] font-medium text-night hover:bg-white";
+  function copy() {
+    navigator.clipboard
+      ?.writeText(reply)
+      .then(() => setCopied(true))
+      .catch(() => setCopied(false));
+  }
+  return (
+    <>
+      {review.url ? (
+        <a href={review.url} target="_blank" rel="noreferrer" onClick={copy} className={className}>
+          {!held && <CheckIcon />}
+          {label}
+        </a>
+      ) : (
+        <button type="button" onClick={copy} className={className}>
+          {!held && <CheckIcon />}
+          {label}
+        </button>
+      )}
+      {copied && (
+        <span className="text-[13px] text-smoke-2" role="status">
+          Copied.
+        </span>
+      )}
+    </>
+  );
+}
+
+export function DraftPanel({ review }: { review: Review }) {
   const desk = useDesk();
   const chat = desk.getChat(review.id);
   const { messages, status, sendMessage, stop } = useChat({ chat });
   const record = desk.records[review.id] ?? { status: "new" as const };
   const busy = status === "submitted" || status === "streaming";
-  const now = useNow(1000);
+  const site = platformName(review.platform);
 
   const live = latest(messages);
   const draft: LooseDraft | undefined = live.draft ?? record.draft;
@@ -70,7 +147,6 @@ export function DraftPanel({ review }: { review: DemoReview }) {
 
   function revise(text: string) {
     if (busy || !text.trim()) return;
-    desk.holdAutoPost(review.id);
     sendMessage({ text: text.trim() });
     setAsk("");
   }
@@ -79,84 +155,59 @@ export function DraftPanel({ review }: { review: DemoReview }) {
     revise(ask);
   }
 
-  // Already answered: show the reply as guests see it on the platform.
-  if (record.status === "replied" && record.posted) {
-    const auto = record.postedBy === "autopilot";
+  if (record.status === "replied") {
     return (
-      <section aria-label="Posted reply" className="rounded-[var(--radius-window)] border border-line bg-night-2">
+      <section aria-label="Your reply" className="rounded-[var(--radius-window)] border border-line bg-night-2">
         <header className="flex flex-wrap items-center gap-x-2 gap-y-1 border-b border-line px-5 py-3 text-[13.5px]">
           <CheckIcon className="text-sage" />
-          <span className="text-linen">Live on {review.platform}</span>
-          <span className="text-smoke-2">
-            {auto ? "Posted automatically by Front of House" : "Posted"}
-            {record.postedAt
-              ? `, ${new Date(record.postedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}`
-              : ""}
-          </span>
+          <span className="text-linen">Marked as replied</span>
+          {record.repliedAt && (
+            <span className="text-smoke-2">
+              {new Date(record.repliedAt).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}
+            </span>
+          )}
         </header>
-        <div className="px-5 py-5">
-          <ListingPreview
-            review={review}
-            reply={record.posted}
-            postedAt={record.postedAt}
-            now={now || record.postedAt || 0}
-            workspace={desk.workspace}
-          />
-          <p className="mt-2.5 text-[12px] text-smoke-2">
-            How the reply appears on {review.platform}. In this prototype the {review.platform} connection is simulated.
-          </p>
-        </div>
+        {record.reply && <p className="whitespace-pre-wrap px-5 py-5 font-serif text-[17px] leading-[1.6]">{record.reply}</p>}
         <div className="border-t border-line px-5 py-3">
           <button
             type="button"
             onClick={() => desk.reopen(review.id)}
             className="rounded-lg px-3 py-1.5 text-[13.5px] text-smoke hover:bg-night-3 hover:text-linen"
           >
-            Edit reply
+            Undo
           </button>
         </div>
       </section>
     );
   }
 
-  // Nothing drafted yet, but the agent is on: it is next in the queue.
-  if (!draft && !busy && !note && desk.agentOn && !record.error) {
+  if (!draft && !busy && record.error) {
+    return (
+      <section className="flex flex-wrap items-center gap-3 rounded-[var(--radius-window)] border border-line bg-night-2 px-5 py-4 text-[14px]">
+        {record.error}
+        <button
+          type="button"
+          onClick={() => void desk.draftReview(review.id)}
+          className="rounded-lg bg-linen px-3 py-1 text-[13px] font-medium text-night hover:bg-white"
+        >
+          Try again
+        </button>
+      </section>
+    );
+  }
+
+  // Nothing written yet: it is next in the queue.
+  if (!draft && !busy && !note) {
     return (
       <section className="rounded-[var(--radius-window)] border border-line bg-night-2 px-5 py-4">
         <p className="flex items-center gap-2 text-[14px] text-linen">
-          Front of House is reading this review
-          <span className="dot-pulse inline-flex gap-1" aria-hidden>
-            <span className="size-1 rounded-full bg-smoke" />
-            <span className="size-1 rounded-full bg-smoke" />
-            <span className="size-1 rounded-full bg-smoke" />
-          </span>
+          Front of House is reading this review <Dots />
         </p>
         <div className="mt-4 space-y-2.5 rounded-xl bg-night px-4 py-4">
           <Skeleton w="94%" />
           <Skeleton w="88%" />
           <Skeleton w="60%" />
         </div>
-      </section>
-    );
-  }
-
-  // Nothing drafted yet.
-  if (!draft && !busy && !note) {
-    return (
-      <section className="rounded-[var(--radius-window)] border border-dashed border-line-strong px-6 py-8 text-center">
-        <p className="font-serif text-[22px] tracking-[-0.01em]">No draft yet</p>
-        <p className="mx-auto mt-2 max-w-[44ch] text-[14px] text-smoke">
-          Front of House reads the review, checks it against your brand voice and reply policy, and drafts a reply for you
-          to approve.
-        </p>
-        {record.error && <p className="mt-3 text-[13.5px] text-wine">{record.error}</p>}
-        <button
-          type="button"
-          onClick={() => desk.draftReview(review.id)}
-          className="mt-5 rounded-lg bg-linen px-5 py-2.5 text-[14px] font-medium text-night hover:bg-white"
-        >
-          Draft a reply
-        </button>
       </section>
     );
   }
@@ -171,87 +222,21 @@ export function DraftPanel({ review }: { review: DemoReview }) {
     );
   }
 
-  const owner = desk.workspace.owner;
-  const risk = draft?.risk ? riskMeta(draft.risk, owner) : null;
+  const risk = draft?.risk ? riskMeta(draft.risk, OWNER) : null;
   const praised = (draft?.praised ?? []).filter(Boolean).slice(0, 4) as string[];
   const problems = (draft?.problems ?? []).filter(Boolean).slice(0, 4) as string[];
-  const escalate = draft?.risk === "escalate";
-  const withOwner = record.status === "with-owner";
-  const secondsLeft =
-    record.autoPostAt && record.status === "drafted" && !busy && now
-      ? Math.max(0, Math.ceil((record.autoPostAt - now) / 1000))
-      : null;
-  // A safe-looking 4–5★ review Autopilot left alone because the agent read the guest's mood as not positive.
-  const moodHeld =
-    draft?.risk === "ready" &&
-    !!draft.sentiment &&
-    draft.sentiment !== AUTO_POST_SENTIMENT &&
-    review.stars >= AUTO_POST_MIN_STARS &&
-    record.status === "drafted" &&
-    !record.autoPostAt &&
-    !record.autoPostHeld &&
-    desk.autoPost &&
-    desk.agentOn &&
-    !busy;
+  const held = draft?.risk === "escalate";
 
   return (
     <section aria-label="Draft reply" className="overflow-hidden rounded-[var(--radius-window)] border border-line bg-night-2">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-5 py-3">
         <span className="flex items-center gap-2 text-[14px] font-medium">
-          {withOwner ? (
-            <StatusIcon level="hold" size={15} />
-          ) : risk ? (
-            <StatusIcon level={risk.level} size={15} />
-          ) : (
-            <span className="size-2 rounded-full bg-smoke-2" />
-          )}
-          {withOwner ? `Waiting for ${owner}` : risk ? risk.label : "Drafting"}
-          {busy && (
-            <span className="dot-pulse ml-1 inline-flex gap-1" aria-hidden>
-              <span className="size-1 rounded-full bg-smoke" />
-              <span className="size-1 rounded-full bg-smoke" />
-              <span className="size-1 rounded-full bg-smoke" />
-            </span>
-          )}
+          {risk ? <StatusIcon level={risk.level} size={15} /> : <span className="size-2 rounded-full bg-smoke-2" />}
+          {risk ? risk.label : "Drafting"}
+          {busy && <Dots />}
         </span>
         {draft?.riskReason && <span className="text-[13px] text-smoke">{draft.riskReason}</span>}
       </header>
-
-      {secondsLeft !== null && draft?.reply && (
-        <div
-          aria-live="polite"
-          className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line bg-sage/[0.07] px-5 py-2.5 text-[13.5px]"
-        >
-          <span className="relative flex size-2">
-            <span className="live-ping absolute inline-flex size-full rounded-full bg-sage" />
-            <span className="relative inline-flex size-2 rounded-full bg-sage" />
-          </span>
-          <span className="flex-1 text-linen">
-            Autopilot posts this to {review.platform} in <span className="tabular-nums">{secondsLeft}</span> s
-          </span>
-          <button
-            type="button"
-            onClick={() => desk.approve(review.id, replyText)}
-            className="rounded-lg bg-linen px-3 py-1 text-[13px] font-medium text-night hover:bg-white"
-          >
-            Post now
-          </button>
-          <button
-            type="button"
-            onClick={() => desk.holdAutoPost(review.id)}
-            className="rounded-lg px-2.5 py-1 text-[13px] text-smoke hover:bg-night-3 hover:text-linen"
-          >
-            Stop, I&rsquo;ll check it
-          </button>
-        </div>
-      )}
-
-      {moodHeld && (
-        <p className="border-b border-line px-5 py-2.5 text-[13.5px] text-smoke">
-          Autopilot left this one for you: it has {review.stars} stars, but the agent reads the guest&rsquo;s mood as{" "}
-          {draft.sentiment}.
-        </p>
-      )}
 
       <div className="space-y-5 px-5 py-4">
         {(praised.length > 0 || problems.length > 0) && (
@@ -272,16 +257,18 @@ export function DraftPanel({ review }: { review: DemoReview }) {
         )}
 
         <div>
-          <div className="mb-1.5 flex items-baseline justify-between text-[12.5px] text-smoke-2">
-            <label htmlFor={`reply-${review.id}`}>Reply{instruction ? ` (after "${instruction}")` : ""}</label>
-            {words > 0 && <span className="tabular-nums">{words} words</span>}
+          <div className="mb-1.5 flex items-baseline justify-between gap-3 text-[12.5px] text-smoke-2">
+            <label htmlFor={`reply-${review.id}`}>
+              {instruction ? `Reply (after "${instruction}")` : "Reply written by Front of House"}
+              {!instruction && record.draftMs ? ` in ${(record.draftMs / 1000).toFixed(1)} s` : ""}
+            </label>
+            {words > 0 && <span className="shrink-0 tabular-nums">{words} words</span>}
           </div>
           {draft?.reply ? (
             <textarea
               id={`reply-${review.id}`}
               value={replyText}
               onChange={(e) => setEdited({ base: draft.reply ?? "", text: e.target.value })}
-              onFocus={() => desk.holdAutoPost(review.id)}
               readOnly={busy}
               rows={Math.min(14, Math.max(6, Math.ceil(replyText.length / 72) + replyText.split("\n").length))}
               className="block w-full resize-y rounded-xl border border-transparent bg-night px-4 py-3 font-serif text-[17px] leading-[1.6] text-linen outline-none transition focus:border-line-strong"
@@ -305,54 +292,39 @@ export function DraftPanel({ review }: { review: DemoReview }) {
 
         {draft?.managerNote && (
           <aside className="rounded-xl border border-lamp/20 bg-lamp/[0.06] px-4 py-3">
-            <p className="text-[12.5px] text-lamp">Private note for you, never posted</p>
+            <p className="text-[12.5px] text-lamp">Private note, never posted</p>
             <p className="mt-1 text-[14px] leading-relaxed text-linen/90">{draft.managerNote}</p>
           </aside>
         )}
+        {record.error && !busy && <p className="text-[13.5px] text-wine">{record.error}</p>}
+        {draft && !busy && <AutopilotNote draft={draft} review={review} />}
       </div>
 
       {!busy && draft?.reply && (
         <footer className="space-y-3 border-t border-line px-5 py-4">
           <div className="flex flex-wrap items-center gap-2">
-            {escalate && !withOwner ? (
-              <>
-                <button
-                  type="button"
-                  onClick={() => desk.sendToOwner(review.id)}
-                  className="flex items-center gap-2 rounded-lg bg-wine px-4 py-2 text-[14px] font-medium text-night hover:bg-wine/90"
-                >
-                  <HoldIcon />
-                  Send to {owner} for approval
-                </button>
-                <button
-                  type="button"
-                  onClick={() => desk.approve(review.id, replyText)}
-                  className="rounded-lg border border-line-strong px-4 py-2 text-[14px] text-smoke hover:text-linen"
-                >
-                  Post anyway
-                </button>
-              </>
-            ) : (
-              <button
-                type="button"
-                onClick={() => desk.approve(review.id, replyText)}
-                className="flex items-center gap-2 rounded-lg bg-linen px-4 py-2 text-[14px] font-medium text-night hover:bg-white"
-              >
-                <CheckIcon />
-                {withOwner ? `${owner} approved: post to ${review.platform}` : `Approve and post to ${review.platform}`}
-              </button>
-            )}
+            <CopyReply key={replyText} review={review} reply={replyText} held={held} />
             <button
               type="button"
-              onClick={() => {
-                desk.holdAutoPost(review.id);
-                void desk.draftReview(review.id);
-              }}
+              onClick={() => desk.markReplied(review.id, replyText)}
+              className="rounded-lg px-3 py-2 text-[13.5px] text-smoke hover:bg-night-3 hover:text-linen"
+            >
+              Mark as replied
+            </button>
+            <button
+              type="button"
+              onClick={() => void desk.draftReview(review.id)}
               className="rounded-lg px-3 py-2 text-[13.5px] text-smoke hover:bg-night-3 hover:text-linen"
             >
               Redraft
             </button>
           </div>
+          {review.url && (
+            <p className="text-[12.5px] text-smoke-2">
+              Only the restaurant&rsquo;s owner can post on {site}. With the owner&rsquo;s access, the reply could go out
+              straight from here.
+            </p>
+          )}
 
           <form onSubmit={onAsk} className="flex flex-wrap items-center gap-1.5">
             {REVISIONS.map((r) => (
@@ -365,14 +337,11 @@ export function DraftPanel({ review }: { review: DemoReview }) {
                 {r.label}
               </button>
             ))}
-            <label htmlFor={`ask-${review.id}`} className="sr-only">
-              Ask for a change
-            </label>
             <input
-              id={`ask-${review.id}`}
+              aria-label="Ask for a change"
               value={ask}
               onChange={(e) => setAsk(e.target.value)}
-              placeholder="Ask for a change, e.g. mention the new brunch menu"
+              placeholder="Ask for a change, e.g. mention the dining room"
               className="min-w-[220px] flex-1 rounded-lg border border-line bg-night px-3.5 py-1.5 text-[13.5px] outline-none placeholder:text-smoke-2 focus:border-line-strong"
             />
           </form>

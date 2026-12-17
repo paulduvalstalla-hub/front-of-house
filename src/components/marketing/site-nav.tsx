@@ -34,12 +34,12 @@ export function SiteNav() {
           >
             Sign in
           </Link>
-          <Link
+          <a
             href="/demo"
             className="hidden whitespace-nowrap rounded-lg bg-linen px-4 py-2 text-small font-semibold text-night transition hover:bg-white min-[400px]:inline-block"
           >
             Try the live demo
-          </Link>
+          </a>
           <MobileMenu>
             <summary
               aria-label="Open menu"
@@ -58,12 +58,12 @@ export function SiteNav() {
               <Link href="/sign-in" className="rounded-lg px-3 py-2.5 text-small text-linen hover:bg-night-3">
                 Sign in
               </Link>
-              <Link
+              <a
                 href="/demo"
                 className="mt-1 rounded-lg bg-linen px-3 py-2.5 text-small font-semibold text-night min-[400px]:hidden"
               >
                 Try the live demo
-              </Link>
+              </a>
             </div>
           </MobileMenu>
         </div>

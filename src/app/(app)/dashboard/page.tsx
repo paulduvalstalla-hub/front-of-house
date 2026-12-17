@@ -1,5 +1,10 @@
+import { NeedsRestaurant } from "@/components/app/desk-gate";
 import { Inbox } from "@/components/app/inbox";
 
 export default function InboxPage() {
-  return <Inbox />;
+  return (
+    <NeedsRestaurant>
+      <Inbox />
+    </NeedsRestaurant>
+  );
 }

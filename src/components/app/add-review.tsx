@@ -2,10 +2,10 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { PlatformLogo } from "@/components/platform-logo";
-import { PLATFORMS, type Platform } from "@/lib/demo-reviews";
+import { PLATFORMS, type Platform } from "@/lib/reviews";
 import { useDesk } from "./desk-store";
 
-/** Paste a real review into the inbox (platform connections are simulated in this prototype). */
+/** Paste any review into the inbox, for the ones the sites don't share. */
 export function AddReviewDialog({ onClose, onAdded }: { onClose: () => void; onAdded: (id: string) => void }) {
   const desk = useDesk();
   const ref = useRef<HTMLDialogElement>(null);
@@ -39,7 +39,7 @@ export function AddReviewDialog({ onClose, onAdded }: { onClose: () => void; onA
     >
       <form onSubmit={submit}>
         <div className="border-b border-line px-5 py-4">
-          <p className="text-[15px] font-medium">Add a review</p>
+          <p className="text-[15px] font-medium">Paste a review</p>
           <p className="mt-0.5 text-[13px] text-smoke-2">
             Paste a review from any platform. Front of House drafts a reply as soon as you add it.
           </p>
@@ -58,7 +58,7 @@ export function AddReviewDialog({ onClose, onAdded }: { onClose: () => void; onA
                     platform === p.id ? "border-line-strong bg-night-3 text-linen" : "border-line text-smoke hover:text-linen"
                   }`}
                 >
-                  <PlatformLogo platform={p.id} size={15} /> {p.id}
+                  <PlatformLogo platform={p.id} size={15} /> {p.name}
                 </button>
               ))}
             </div>

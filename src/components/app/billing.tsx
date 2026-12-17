@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useDesk } from "./desk-store";
 import { CheckIcon } from "./icons";
 
@@ -8,12 +9,12 @@ const PLANS = [
   {
     name: "Starter",
     price: "$29",
-    features: ["1 location", "All four platforms", "150 AI drafts a month", "Risk triage and owner alerts"],
+    features: ["1 location", "Google and Tripadvisor", "150 AI drafts a month", "Risky reviews held for the owner"],
   },
   {
     name: "Pro",
     price: "$79",
-    features: ["Up to 3 locations", "Unlimited drafts", "Owner approval workflow", "Analytics and themes", "Replies in any language"],
+    features: ["Up to 3 locations", "Unlimited drafts", "Analytics and themes", "Replies in any language"],
     current: true,
   },
   {
@@ -25,6 +26,7 @@ const PLANS = [
 
 export function Billing() {
   const desk = useDesk();
+  const router = useRouter();
   const demo = desk.account.kind === "demo";
   return (
     <div className="mx-auto max-w-[960px] px-5 py-8 lg:px-10">
@@ -96,9 +98,9 @@ export function Billing() {
         <>
           <section className="mt-12 border-t border-line pt-6">
             <h2 className="text-[15px] font-medium">Restaurant</h2>
-            <p className="mt-1 text-[13.5px] text-smoke">
-              You&rsquo;re in the demo, working as {desk.workspace.restaurant}, the sample restaurant. To set up your own,
-              create an account: your profile and replies are saved to it.
+            <p className="mt-1 max-w-[64ch] text-[13.5px] text-smoke">
+              The demo works on the real reviews of one well-known restaurant. To work on your own, create an account and
+              find it on Google Maps or Tripadvisor.
             </p>
             <Link
               href="/sign-up"
@@ -111,11 +113,11 @@ export function Billing() {
           <section className="mt-10 border-t border-line pt-6">
             <h2 className="text-[15px] font-medium">Restart the demo</h2>
             <p className="mt-1 text-[13.5px] text-smoke">
-              Puts the sample inbox back the way it started: every draft, reply and connection change is cleared.
+              Clears your edits and pasted reviews, gets the latest reviews again and drafts new replies.
             </p>
             <button
               type="button"
-              onClick={() => desk.resetDemo()}
+              onClick={desk.startOver}
               className="mt-3 rounded-lg border border-line px-4 py-1.5 text-[13.5px] text-smoke hover:border-line-strong hover:text-linen"
             >
               Restart the demo
@@ -123,40 +125,27 @@ export function Billing() {
           </section>
         </>
       ) : (
-        <>
+        desk.hasRestaurant && (
           <section className="mt-12 border-t border-line pt-6">
             <h2 className="text-[15px] font-medium">Restaurant</h2>
-            <p className="mt-1 text-[13.5px] text-smoke">
-              You&rsquo;re working as {desk.workspace.restaurant}. Change its facts, voice or rules by going through setup
-              again; your answers are filled in.
-            </p>
-            <Link
-              href="/onboarding"
-              className="mt-3 inline-block rounded-lg border border-line px-4 py-1.5 text-[13.5px] text-smoke hover:border-line-strong hover:text-linen"
-            >
-              Edit your setup
-            </Link>
-          </section>
-
-          <section className="mt-10 border-t border-line pt-6">
-            <h2 className="text-[15px] font-medium">Start over</h2>
-            <p className="mt-1 text-[13.5px] text-smoke">
-              Deletes your restaurant profile, reviews and replies from your account and starts setup again. Your account
-              stays.
+            <p className="mt-1 max-w-[64ch] text-[13.5px] text-smoke">
+              You&rsquo;re working as {desk.restaurant?.name ?? "your restaurant"}. Choosing another one deletes your brand
+              voice edits and pasted reviews. Your account stays.
             </p>
             <button
               type="button"
               onClick={() => {
-                if (window.confirm(`Delete ${desk.workspace.restaurant}'s profile, reviews and replies? This can't be undone.`)) {
-                  desk.resetDemo();
+                if (window.confirm("Choose another restaurant? Your brand voice edits and pasted reviews will be deleted.")) {
+                  desk.startOver();
+                  router.push("/dashboard");
                 }
               }}
               className="mt-3 rounded-lg border border-wine/40 px-4 py-1.5 text-[13.5px] text-wine hover:border-wine/70"
             >
-              Start over
+              Choose another restaurant
             </button>
           </section>
-        </>
+        )
       )}
     </div>
   );

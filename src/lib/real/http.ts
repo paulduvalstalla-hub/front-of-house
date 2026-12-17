@@ -10,12 +10,13 @@ const TIMEOUT_MS = 10_000;
  * Spending guard, for every visitor of the site together. Each total stays below what the site
  * gives for free (checked Dec 2026), so the demo can't run up a bill:
  *   Google       5,000 text searches and 1,000 place details with reviews a month
- *   Tripadvisor  1,000 "billable entities" once per account (each search result counts as one)
+ *   Tripadvisor  1,000 "billable entities" once per account (each search result counts as one).
+ *                Opening the demo uses 2, so the daily cap keeps one busy day from using them all.
  */
 const CAPS = {
   "google-search": { day: 300, total: 4_500, ever: false },
   "google-place": { day: 100, total: 900, ever: false },
-  tripadvisor: { day: 300, total: 950, ever: true },
+  tripadvisor: { day: 100, total: 950, ever: true },
 } as const;
 
 type Problem = "not-configured" | "limit" | "key" | "not-found" | "unavailable";
@@ -114,9 +115,14 @@ export const web = (u: unknown) => (typeof u === "string" && /^https?:\/\//i.tes
 
 export const stars = (n: unknown) => Math.min(5, Math.max(1, Math.round(Number(n) || 1)));
 
-/** "October 2026", or "14 October 2026" with the day. Empty when there is no usable date. */
-export function dateLabel(value: string | undefined, withDay = false) {
-  const d = value ? new Date(value) : null;
-  if (!d || Number.isNaN(d.getTime())) return "";
-  return d.toLocaleDateString("en-GB", { day: withDay ? "numeric" : undefined, month: "long", year: "numeric", timeZone: "UTC" });
+/** When a review was written, as a timestamp. 0 when there is no usable date. */
+export function timestamp(value: string | undefined) {
+  const t = value ? new Date(value).getTime() : NaN;
+  return Number.isNaN(t) ? 0 : t;
+}
+
+/** "October 2026". Empty when there is no usable date. */
+export function monthLabel(value: string | undefined) {
+  const t = timestamp(value);
+  return t ? new Date(t).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" }) : "";
 }

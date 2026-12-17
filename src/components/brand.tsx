@@ -1,5 +1,3 @@
-import type { Platform } from "@/lib/demo-reviews";
-
 /**
  * The service bell: a review rings, the restaurant answers. Drawn on a 48-unit
  * grid; the same geometry is in app/icon.svg, the favicon and the share image.
@@ -37,15 +35,6 @@ export function Logo({ className = "", size = 20 }: { className?: string; size?:
     </span>
   );
 }
-
-// One colour per platform in charts. The hues are a validated categorical set on
-// the night surface: blue, orange, aqua, yellow. Platform logos live in platform-logo.tsx.
-export const PLATFORM_COLOR: Record<Platform, string> = {
-  Google: "#3987e5",
-  Yelp: "#d95926",
-  TripAdvisor: "#199e70",
-  OpenTable: "#c98500",
-};
 
 export function Stars({ value, className = "" }: { value: number; className?: string }) {
   const v = Math.min(5, Math.max(0, Math.round(value)));

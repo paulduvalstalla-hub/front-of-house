@@ -33,7 +33,7 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       <h1 className="font-serif text-display-3">{signingUp ? "Create your account" : "Sign in to Front of House"}</h1>
       <p className="mt-3 text-body text-smoke">
         {signingUp
-          ? "Set up your restaurant in five short steps. Your profile and replies are saved to your account."
+          ? "Then find your restaurant on Google Maps or Tripadvisor, and its real reviews open in your inbox."
           : "Pick up your reviews where you left them."}
       </p>
 
@@ -128,13 +128,13 @@ export function AuthForm({ mode }: { mode: "sign-in" | "sign-up" }) {
       </p>
 
       <div className="mt-8 border-t border-line pt-6">
-        <p className="text-small text-smoke">Just looking? Try the sample restaurant first, no account needed.</p>
-        <Link
+        <p className="text-small text-smoke">Just looking? Open the demo first, no account needed.</p>
+        <a
           href="/demo"
           className="mt-3 block w-full rounded-lg border border-line-strong px-5 py-3 text-center text-body font-medium text-linen transition hover:border-linen/40"
         >
           Try the live demo
-        </Link>
+        </a>
       </div>
     </div>
   );

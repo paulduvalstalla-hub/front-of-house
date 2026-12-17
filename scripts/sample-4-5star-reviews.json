@@ -1,0 +1,107 @@
+[
+  {
+    "id": "g-sarah",
+    "platform": "Google",
+    "author": "Sarah M.",
+    "stars": 5,
+    "text": "Came for my mom's 60th birthday. The duck confit was perfect and our server Léa remembered it was a celebration and brought a candle in the crème brûlée. Cosy room, great wine list. We'll definitely be back!"
+  },
+  {
+    "id": "g-priya",
+    "platform": "Google",
+    "author": "Priya K.",
+    "stars": 4,
+    "text": "Sat at the zinc bar on a Thursday and had the prix fixe — honestly great value for $49. The tarte tatin is the best I've had outside Paris. Only gripe: it gets very loud after 8pm, hard to hear each other."
+  },
+  {
+    "id": "t-james",
+    "platform": "TripAdvisor",
+    "author": "James from Leeds",
+    "stars": 5,
+    "text": "Visiting Boston for a conference and a colleague recommended this place. The French onion soup alone was worth the trip — rich, proper gruyère crust. Service was relaxed but attentive. A real neighbourhood gem."
+  },
+  {
+    "id": "g-ana",
+    "platform": "Google",
+    "author": "Ana L.",
+    "stars": 5,
+    "text": "¡Increíble! Fuimos al brunch del domingo y todo estaba delicioso. El camarero nos recomendó la tarta tatin y fue lo mejor de la mañana. Volveremos seguro."
+  },
+  {
+    "id": "y-rosa",
+    "platform": "Yelp",
+    "author": "Rosa B.",
+    "stars": 4,
+    "text": "Lovely Saturday brunch. Great coffee, the croque madame was spot on. Took a while to get a table even with a booking, but the staff were apologetic and kind."
+  },
+  {
+    "id": "o-chen",
+    "platform": "OpenTable",
+    "author": "Chen W.",
+    "stars": 5,
+    "text": "Anniversary dinner. Our server suggested a Côtes du Rhône that was perfect with the steak frites, and the room is just the right amount of romantic. Thank you for a lovely evening."
+  },
+  {
+    "id": "live-marcus",
+    "platform": "Google",
+    "author": "Marcus T.",
+    "stars": 5,
+    "text": "Steak frites cooked exactly how I asked and the béarnaise is dangerous. Walked in on a Wednesday and sat at the zinc bar, and the bartender talked me through the wine list like I was a regular. Easily my favourite spot in the South End now."
+  },
+  {
+    "id": "live-emma",
+    "platform": "TripAdvisor",
+    "author": "Emma R",
+    "stars": 5,
+    "text": "Booked on Resy for our last night in Boston. French onion soup, duck confit and the crème brûlée, all faultless. Our server Léa was charming and her wine suggestions were spot on. A lovely, cosy room on a cold evening."
+  },
+  {
+    "id": "live-sofia",
+    "platform": "Google",
+    "author": "Sofia Romano",
+    "stars": 5,
+    "text": "We got engaged that afternoon and came here to celebrate. The team congratulated us, the duck confit was perfect and the tarte tatin was the best thing I ate all year. It felt like Paris for one night."
+  },
+  {
+    "id": "live-claire",
+    "platform": "TripAdvisor",
+    "author": "Claire B",
+    "stars": 4,
+    "text": "Three courses for $49 on a Tuesday is a steal for food this good. The onion soup and the steak frites were both excellent. Only downside was the noise later in the evening, we had to lean in to hear each other."
+  },
+  {
+    "id": "live-daniel",
+    "platform": "Google",
+    "author": "Daniel Okafor",
+    "stars": 5,
+    "text": "Best French onion soup in Boston, and it's not close."
+  },
+  {
+    "id": "live-julie",
+    "platform": "Google",
+    "author": "Julie Moreau",
+    "stars": 5,
+    "text": "Une vraie adresse de bistrot à Boston ! Le confit de canard est parfait, la crème brûlée aussi, et le service est chaleureux. On s'y sent comme à la maison."
+  },
+  {
+    "id": "live-tom-rachel",
+    "platform": "TripAdvisor",
+    "author": "Tom and Rachel",
+    "stars": 5,
+    "text": "Third year in a row for our anniversary and it never disappoints. Steak frites, a bottle of Côtes du Rhône, then tarte tatin to share. Thank you to the whole team for making it feel special again."
+  },
+  {
+    "id": "live-alex",
+    "platform": "Google",
+    "author": "Alex Nguyen",
+    "stars": 4,
+    "text": "Solid Sunday brunch, the croque madame and the coffee were both great. It got a bit hectic around noon with a line of walk-ins, but it was worth the wait."
+  },
+  {
+    "id": "live-priscilla",
+    "platform": "TripAdvisor",
+    "author": "Priscilla W",
+    "stars": 5,
+    "text": "Took my parents while they were visiting from London. We went on a Friday so my dad could have the bouillabaisse and he hasn't stopped talking about it since. Warm service and a lovely room."
+  }
+]

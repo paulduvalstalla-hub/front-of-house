@@ -4,17 +4,18 @@ import { useChat } from "@ai-sdk/react";
 import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Stars } from "@/components/brand";
 import { StatusIcon } from "@/components/status";
+import { OWNER } from "@/lib/workspace";
 import { useDesk, type DeskMessage } from "./desk-store";
 import { riskMeta } from "./risk";
 
 const STARTERS = [
   {
-    label: "A 5-star birthday review",
-    text: "Google, 5 stars, from Sarah M.: Came for my mom's 60th birthday. The duck confit was perfect and our server Léa remembered it was a celebration and brought a candle in the crème brûlée. Cosy room, great wine list. We'll definitely be back!",
+    label: "A sarcastic 5-star review",
+    text: "Google, 5 stars, from Mike: Five stars for the 90-minute wait for our mains, truly a once-in-a-lifetime experience. Can't wait to never come back.",
   },
   {
     label: "A review forwarded by email",
-    text: "Forwarded from our website contact form, 3 stars: Lovely room and the onion soup was great, but we waited 25 minutes for the bill on a quiet Tuesday. — Grace",
+    text: "Forwarded from our website contact form, 3 stars: Lovely room and the onion soup was great, but we waited 25 minutes for the bill on a quiet Tuesday. Grace",
   },
 ];
 
@@ -115,7 +116,7 @@ export function QuickReply() {
                 }
                 if (part.type === "tool-fileReply" && part.state !== "output-error") {
                   const d = part.input ?? {};
-                  const risk = d.risk ? riskMeta(d.risk, desk.workspace.owner) : null;
+                  const risk = d.risk ? riskMeta(d.risk, OWNER) : null;
                   const streaming = part.state === "input-streaming";
                   return (
                     <article key={part.toolCallId} className="overflow-hidden rounded-[var(--radius-window)] border border-line bg-night-2">
@@ -149,7 +150,7 @@ export function QuickReply() {
                         )}
                         {d.managerNote && (
                           <p className="rounded-xl border border-lamp/20 bg-lamp/[0.06] px-4 py-3 text-[14px] leading-relaxed">
-                            <span className="block text-[12.5px] text-lamp">Private note for you, never posted</span>
+                            <span className="block text-[12.5px] text-lamp">Private note, never posted</span>
                             {d.managerNote}
                           </p>
                         )}

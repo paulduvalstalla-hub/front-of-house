@@ -1,5 +1,5 @@
 import "server-only";
-import { dateLabel, keyFor, request, spend, stars, web } from "./http";
+import { keyFor, monthLabel, request, spend, stars, timestamp, web } from "./http";
 import type { PlaceHit, RealRestaurant } from "./types";
 
 // Google Places API (New): https://developers.google.com/maps/documentation/places/web-service/op-overview
@@ -21,7 +21,7 @@ type Place = {
   regularOpeningHours?: { weekdayDescriptions?: string[] };
   reviews?: {
     name?: string;
-    relativePublishTimeDescription?: string;
+    publishTime?: string;
     text?: Text;
     originalText?: Text;
     rating?: number;
@@ -66,12 +66,13 @@ export async function place(id: string): Promise<RealRestaurant> {
     hours: p.regularOpeningHours?.weekdayDescriptions ?? [],
     reviews: (p.reviews ?? []).map((r, i) => ({
       id: r.name ?? `${id}-${i}`,
+      platform: "Google" as const,
       author: r.authorAttribution?.displayName?.trim() || "A Google user",
       authorUrl: web(r.authorAttribution?.uri),
       authorPhoto: web(r.authorAttribution?.photoUri),
       stars: stars(r.rating),
-      when: r.relativePublishTimeDescription ?? "",
-      visited: r.visitDate?.year && r.visitDate.month ? dateLabel(`${r.visitDate.year}-${String(r.visitDate.month).padStart(2, "0")}-01`) : "",
+      at: timestamp(r.publishTime),
+      visited: r.visitDate?.year && r.visitDate.month ? monthLabel(`${r.visitDate.year}-${String(r.visitDate.month).padStart(2, "0")}-01`) : "",
       title: "",
       text: (r.originalText?.text ?? r.text?.text ?? "").trim().slice(0, 5_000),
       url: web(r.googleMapsUri) || url,

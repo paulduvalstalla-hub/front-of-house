@@ -1,0 +1,71 @@
+# v5 — homepage examples, 17 Dec 2026
+# Test reviews sent to the live agent (Claude Haiku 5.5, system prompt v2) with the knowledge file
+# built from a public listing, for a placeholder restaurant called "Your Restaurant".
+# The homepage and the sign-in page quote these answers word for word.
+
+## allergy5 4.8s risk=escalate sentiment=mixed
+reason: The review describes a possible allergic-type reaction to a dessert, which is an escalation trigger.
+reply: Hi Daniel, thank you, and happy anniversary. We are glad the duck confit made the evening special for you both. We are sorry to hear your wife had a reaction after dessert, and we are taking your message seriously. Please contact us through the details on our website or Google Maps page so we can hear more from you directly. — The team at Your Restaurant
+note: Do not post until the owner has seen this. Ask the owner or kitchen what the dessert contained so you know the facts before any direct contact. Keep the reply neutral and do not comment on the cause.
+
+## happy 2.9s risk=ready sentiment=positive
+reason: Positive 5-star review with no escalation or owner-notification triggers.
+reply: Hi Sarah, thank you so much for sharing your mom's 60th birthday with us. It made our evening to hear the candle in the crème brûlée landed so well, and we're glad the duck confit was perfect for her. Thank you for the kind words about the room and the wine list too. We'd love to welcome you back for the next celebration.
+
+— The team at Your Restaurant
+note: No issues found. Safe to post as is. Consider passing the praise for the server's candle moment along to the team.
+
+## onion 1.7s risk=ready sentiment=positive
+reason: Positive 5-star review with no escalation or flag triggers.
+reply: Thank you, Priya! We are so glad the French onion soup hit the spot. Hearing that it stands out in the city means a lot to our whole kitchen. Come back anytime and let us know how it compares on your next visit.
+
+— The team at Your Restaurant
+note: Safe to post as is. Consider sharing the review with the kitchen team.
+
+## french 4.1s risk=ready sentiment=positive
+reason: Positive 5-star review with no escalation or owner-notice triggers.
+reply: Merci beaucoup, Élodie ! Fêter un anniversaire chez nous, c'est un vrai plaisir, et nous sommes ravis que le dîner ait été parfait. Nous sommes contents que la tarte tatin vous ait régalée et que le service vous ait semblé adorable. Au plaisir de vous revoir pour une prochaine occasion.
+
+— L'équipe de Your Restaurant
+note: No issues found. Post as is; the reply names only the guest and the dish she mentioned.
+
+## sarcasm 5.6s risk=flag sentiment=negative
+reason: No escalation trigger, but the sarcastic text contradicts the 5-star rating, so the owner should hear about it today.
+reply: Hi Mike,
+
+Thank you for taking the time to write, and I'm sorry the wait for your mains stretched to 90 minutes. A wait that long between courses is not the evening we want for anyone sitting at our tables, and you deserved better than that.
+
+We would really like to hear more about what happened. Please get in touch through the contact details on our website or Google Maps page, so we can talk it through with you directly.
+
+Your words about the wait have stayed with us, and we take them seriously. Thank you for giving us the chance to put things right.
+
+— The team at Your Restaurant
+note: Tell the owner today: the 5-star rating is sarcastic and describes a 90-minute main course wait. Check the kitchen timing for that visit, but do not mention specifics in the public reply.
+
+## slow 5.0s risk=flag sentiment=mixed
+reason: A 2-star review with no escalation trigger, so it can be posted but the owner should hear about it today.
+reply: Thank you for taking the time to write, Mark. We're sorry the wait for your mains stretched to almost 50 minutes, and that the fries reached your table lukewarm. Those are two things we should have got right for you. We're glad the onion soup was excellent, and it's good to hear it was a highlight of your meal. If you'd like to talk through your visit with us, please reach out through the contact details on our website or Google Maps page. We'd really like the chance to make it right.
+
+— The team at Your Restaurant
+note: Check the kitchen tickets and timing for Mark's visit before posting, and tell the owner today since this is a 2-star review. Do not add any detail about what caused the delay in the reply.
+
+## ill 4.6s risk=escalate sentiment=mixed
+reason: The review mentions illness after eating, so the owner must approve before anything is posted.
+reply: Hi Hélène, thank you for taking the time to write, and we're glad you enjoyed the room and the kindness of our staff. We're sorry to hear your husband was unwell, and we are taking your message seriously. Please contact us through the contact details on our website or Google Maps page so we can hear more from you directly. We hope he is feeling better now.
+
+— The team at Your Restaurant
+note: Do not post until the owner has seen this. Check whether any other guests from that visit reported illness, and have the owner decide the next step with the guest directly.
+
+## ill 3.2s risk=escalate sentiment=mixed
+reason: The review mentions illness after eating, so the owner must approve before anything is posted.
+reply: Hi Hélène, thank you for writing, and we're glad you enjoyed the room and our staff. We're sorry your husband was unwell, and we're taking your message seriously. Please contact us through the details on our website or Google Maps page so we can hear more from you directly.
+
+— The team at Your Restaurant
+note: I left out the free dinner: the reply policy forbids offering compensation publicly, and the health inspector line is something the owner should know about. Hold until the owner approves, then ask them to contact Hélène directly.
+
+## seated 5.1s risk=escalate sentiment=mixed
+reason: The review alleges discrimination in seating, which must go to the owner before anything is posted.
+reply: Hi Kwame, thank you for taking the time to write, and we're glad the duck was excellent. What you describe about seating is serious to us, and we are taking your comments seriously. We would like to hear more from you directly. Please contact us through the details on our website or Google Maps page, and a member of our management team will read your message personally. Thank you for telling us.
+
+— The team at Your Restaurant
+note: Do not post until the owner has seen this review; it alleges discrimination. The draft is a neutral holding reply and avoids disputing or explaining the seating.

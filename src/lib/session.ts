@@ -1,5 +1,5 @@
 // Sessions are a signed cookie (HMAC-SHA256 with AUTH_SECRET), checked on the server.
-// Two kinds: a real account stored in Postgres, or a demo visit of the sample restaurant.
+// Two kinds: a real account stored in Postgres, or a demo visit.
 // Web Crypto only, so this runs in the proxy as well as in server code.
 
 export const SESSION_COOKIE = "foh_session";

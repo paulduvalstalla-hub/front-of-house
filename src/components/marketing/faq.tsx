@@ -1,11 +1,11 @@
 const QUESTIONS = [
   {
-    q: "Does it post replies on its own?",
-    a: "Only with Autopilot on, and only the safe ones: a reply marked Ready to a 4- or 5-star review that the agent reads as genuinely happy posts after a 12-second countdown you can stop. Every other reply waits for your approval, and reviews about illness, allergies, discrimination, legal threats or a suspected fake are always held for the owner. Autopilot is included in every plan.",
+    q: "Are the reviews real?",
+    a: "Yes. They come live from Google Maps and Tripadvisor through their official APIs. The demo opens on Ellen’s Stardust Diner, a famous restaurant in New York, and you can search for any other one. Each site only shares a few reviews per restaurant: up to 5 from Google, and the most recent ones from Tripadvisor.",
   },
   {
-    q: "Which platforms does it work with?",
-    a: "Google Business Profile, Tripadvisor, Yelp and OpenTable. In this prototype the connections are simulated with sample reviews and nothing is actually posted; the reading, sorting and drafting run live on every review.",
+    q: "Does it post replies on its own?",
+    a: "No. Google and Tripadvisor only let a restaurant's owner reply, so the app copies the reply and opens the review for you. It already marks which replies would be safe to post on their own: Ready, 4 or 5 stars, and a guest who is genuinely happy. With the owner's access, those could go out automatically.",
   },
   {
     q: "What happens with risky reviews?",
@@ -17,7 +17,7 @@ const QUESTIONS = [
   },
   {
     q: "What model does it use?",
-    a: "Anthropic's Claude Haiku 5.5, guided by your restaurant's knowledge file: your facts, brand voice, reply policy and escalation rules.",
+    a: "Anthropic's Claude Haiku 5.5, guided by your restaurant's knowledge file: the facts from your public listing, your brand voice, reply policy and escalation rules.",
   },
 ];
 

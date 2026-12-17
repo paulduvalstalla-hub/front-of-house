@@ -1,6 +1,5 @@
 "use client";
 
-import Link from "next/link";
 import { useState } from "react";
 
 type Billing = "monthly" | "annual";
@@ -84,19 +83,18 @@ export function Pricing() {
             <Features
               items={[
                 "1 location",
-                "Google, Tripadvisor, Yelp and OpenTable",
+                "Google and Tripadvisor",
                 "150 reply drafts a month",
                 "Risky reviews held for the owner",
-                "Autopilot for safe 4- and 5-star replies",
               ]}
             />
             <div className="mt-auto pt-8">
-              <Link
+              <a
                 href="/demo"
                 className="block rounded-lg border border-line-strong px-5 py-2.5 text-center text-body font-medium transition hover:border-linen/40"
               >
                 Try the live demo
-              </Link>
+              </a>
             </div>
           </div>
 
@@ -117,17 +115,17 @@ export function Pricing() {
                 "Everything in Starter",
                 "Up to 3 locations",
                 "Unlimited reply drafts",
-                "Analytics on ratings, response time and themes",
+                "Analytics on ratings and themes",
                 "Replies in any language your guests write in",
               ]}
             />
             <div className="relative mt-auto pt-8">
-              <Link
+              <a
                 href="/demo"
                 className="block rounded-lg bg-linen px-5 py-3 text-center text-body font-semibold text-night transition hover:bg-white"
               >
                 Try the live demo
-              </Link>
+              </a>
             </div>
           </div>
 
@@ -141,12 +139,12 @@ export function Pricing() {
               items={["Everything in Pro", "4 or more locations", "Roles and permissions per site", "Single sign-on (SSO)", "Priority support"]}
             />
             <div className="mt-auto pt-8">
-              <Link
+              <a
                 href="/demo"
                 className="block rounded-lg border border-line-strong px-5 py-2.5 text-center text-body font-medium transition hover:border-linen/40"
               >
                 Try the live demo
-              </Link>
+              </a>
             </div>
           </div>
         </div>

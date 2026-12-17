@@ -5,12 +5,13 @@ import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { signOut } from "@/app/actions";
 import { Logo } from "@/components/brand";
+import { REAL_SOURCES, SOURCE_INFO } from "@/lib/real/types";
 import { useDesk } from "./desk-store";
 import { CardIcon, ChartIcon, CloseIcon, ExitIcon, InboxIcon, MenuIcon, PlugIcon, QuillIcon, SearchIcon, VoiceIcon } from "./icons";
 
 const NAV = [
   { href: "/dashboard", label: "Inbox", icon: InboxIcon },
-  { href: "/dashboard/real-reviews", label: "Real reviews", icon: SearchIcon },
+  { href: "/dashboard/any-restaurant", label: "Try any restaurant", icon: SearchIcon },
   { href: "/dashboard/quick-reply", label: "Quick reply", icon: QuillIcon },
   { href: "/dashboard/analytics", label: "Analytics", icon: ChartIcon },
   { href: "/dashboard/integrations", label: "Integrations", icon: PlugIcon },
@@ -22,14 +23,11 @@ const SAVE_LABEL = { idle: "", saving: "Saving…", saved: "Saved to your accoun
 
 function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
   const pathname = usePathname();
-  const { reviews, records, trialDaysLeft, workspace, agentOn, connections, account, saveStatus, flushSave } = useDesk();
-  const watching = Object.values(connections).filter(Boolean).length;
+  const { restaurant, hasRestaurant, reviews, records, trialDaysLeft, listings, account, saveStatus, flushSave } = useDesk();
   const demo = account.kind === "demo";
-  const name = account.kind === "user" ? account.name : workspace.manager;
-  const open = reviews.filter((r) => {
-    const s = records[r.id]?.status;
-    return s === "new" || s === "drafted";
-  }).length;
+  const name = account.kind === "user" ? account.name : "Demo";
+  const open = reviews.filter((r) => records[r.id]?.status !== "replied").length;
+  const live = REAL_SOURCES.filter((s) => listings[s]?.status === "ready");
 
   return (
     <div className="flex h-full flex-col gap-6 px-3 py-4">
@@ -38,17 +36,17 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
       </Link>
 
       <div className="rounded-xl border border-line bg-night-2 px-3 py-2.5">
-        <p className="truncate text-[13.5px] font-medium text-linen">{workspace.restaurant}</p>
-        <p className="truncate text-[12.5px] text-smoke-2">
-          {workspace.mode === "sample" ? "Sample restaurant" : workspace.location || "Your restaurant"}
+        <p className="text-[13.5px] font-medium leading-snug text-linen">
+          {restaurant?.name ?? (hasRestaurant ? "Your restaurant" : "No restaurant yet")}
         </p>
+        {restaurant && <p className="mt-0.5 truncate text-[12.5px] text-smoke-2">{restaurant.address}</p>}
         <p className="mt-2 flex items-center gap-2 border-t border-line pt-2 text-[12.5px]">
           <span className="relative flex size-1.5 shrink-0">
-            {agentOn && <span className="live-ping absolute inline-flex size-full rounded-full bg-sage" />}
-            <span className={`relative inline-flex size-1.5 rounded-full ${agentOn ? "bg-sage" : "bg-smoke-2"}`} />
+            {live.length > 0 && <span className="live-ping absolute inline-flex size-full rounded-full bg-sage" />}
+            <span className={`relative inline-flex size-1.5 rounded-full ${live.length > 0 ? "bg-sage" : "bg-smoke-2"}`} />
           </span>
-          <span className={agentOn ? "text-linen/90" : "text-smoke-2"}>
-            {agentOn ? `Agent on · ${watching} ${watching === 1 ? "platform" : "platforms"}` : "Agent paused"}
+          <span className={live.length > 0 ? "text-linen/90" : "text-smoke-2"}>
+            {live.length > 0 ? `Live on ${live.map((s) => SOURCE_INFO[s].short).join(" and ")}` : "Not connected"}
           </span>
         </p>
       </div>
@@ -81,7 +79,7 @@ function SidebarBody({ onNavigate }: { onNavigate?: () => void }) {
           <div className="rounded-xl border border-lamp/30 bg-lamp/[0.05] px-3 py-3">
             <p className="text-[13px] text-linen">You&rsquo;re in the demo</p>
             <p className="mt-1 text-[12.5px] leading-snug text-smoke">
-              Create an account to set up your own restaurant. It&rsquo;s saved, so it&rsquo;s there next time.
+              These are real reviews. We don&rsquo;t work with this restaurant, so nothing is posted.
             </p>
             <Link
               href="/sign-up"

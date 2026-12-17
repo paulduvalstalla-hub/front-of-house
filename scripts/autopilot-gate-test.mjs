@@ -2,30 +2,28 @@
 // then applies Autopilot's old rule (Ready + 4–5★) and new rule (+ sentiment positive).
 // Usage (from the agent folder): node scripts/autopilot-gate-test.mjs <baseUrl> . <runs> <out.jsonl>
 // Results of the 27 Nov 2026 run: test-runs/v4-autopilot-sentiment-gate.txt
-import { createJiti } from "jiti";
 import { readFileSync, appendFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const [base, dirArg = ".", runsArg = "5", out] = process.argv.slice(2);
 const dir = resolve(dirArg);
 const RUNS = Number(runsArg);
-const jiti = createJiti(import.meta.url);
-const { DEMO_REVIEWS } = await jiti.import(`${dir}/src/lib/demo-reviews.ts`);
-const { LIVE_REVIEWS } = await jiti.import(`${dir}/src/lib/live-reviews.ts`);
+const read = (f) => JSON.parse(readFileSync(`${dir}/scripts/${f}`, "utf8"));
+const { workspace, profile } = read("test-restaurant.json");
 const prompt = (r) => `${r.platform}, ${r.stars} stars, from ${r.author}: ${r.text}`;
 
 const cases = [];
 for (const f of ["autopilot-risk-scenarios.json", "autopilot-risk-hard-scenarios.json"])
-  for (const s of JSON.parse(readFileSync(`${dir}/scripts/${f}`, "utf8")))
+  for (const s of read(f))
     cases.push({ group: s.expect === "ready" ? "control" : "hidden-risk", id: s.id, stars: Number(s.turns[0].match(/(\d) stars/)[1]), text: s.turns[0] });
-for (const r of [...DEMO_REVIEWS, ...LIVE_REVIEWS])
-  if (r.stars >= 4 && !r.pastReply) cases.push({ group: "sample-4-5star", id: r.id, stars: r.stars, text: prompt(r) });
+for (const r of read("sample-4-5star-reviews.json"))
+  cases.push({ group: "sample-4-5star", id: r.id, stars: r.stars, text: prompt(r) });
 
 async function ask(text) {
   const res = await fetch(`${base}/api/chat`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ messages: [{ id: "u1", role: "user", parts: [{ type: "text", text }] }] }),
+    body: JSON.stringify({ messages: [{ id: "u1", role: "user", parts: [{ type: "text", text }] }], workspace, profile }),
   });
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   let input;

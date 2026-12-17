@@ -1,6 +1,5 @@
 "use server";
 
-import { randomUUID } from "node:crypto";
 import { redirect } from "next/navigation";
 import { endSession, getSession, startSession } from "@/lib/auth";
 import { sql, type UserRow } from "@/lib/db";
@@ -16,7 +15,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function safeNext(raw: FormDataEntryValue | null, fallback: string) {
   const next = String(raw ?? "");
-  return next.startsWith("/dashboard") || next.startsWith("/onboarding") ? next : fallback;
+  return next.startsWith("/dashboard") ? next : fallback;
 }
 
 /** Creates a real account (Postgres, scrypt-hashed password) and signs the person in. */
@@ -48,7 +47,7 @@ export async function signUp(_prev: AuthState | undefined, formData: FormData): 
   }
 
   await startSession({ kind: "user", uid: String(rows[0].id), name, email });
-  redirect("/onboarding");
+  redirect("/dashboard");
 }
 
 /** Signs in with email and password. */
@@ -70,12 +69,6 @@ export async function signIn(_prev: AuthState | undefined, formData: FormData): 
 
   await startSession({ kind: "user", uid: user.id, name: user.name, email: user.email });
   redirect(safeNext(formData.get("next"), "/dashboard"));
-}
-
-/** Opens a fresh copy of the sample restaurant. Each demo gets its own id, so it starts clean. */
-export async function startDemo() {
-  await startSession({ kind: "demo", id: randomUUID() });
-  redirect("/dashboard");
 }
 
 export async function signOut() {

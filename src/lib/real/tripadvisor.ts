@@ -1,5 +1,5 @@
 import "server-only";
-import { SourceError, dateLabel, keyFor, request, spend, stars, web } from "./http";
+import { SourceError, keyFor, monthLabel, request, spend, stars, timestamp, web } from "./http";
 import type { PlaceHit, RealRestaurant } from "./types";
 
 // Tripadvisor's Terra API, which replaced its Content API in August 2026: https://docs.terra.tripadvisor.com
@@ -89,12 +89,13 @@ export async function place(id: string): Promise<RealRestaurant> {
     hours: (l.opening_hours?.formatted ?? []).filter((x): x is string => typeof x === "string"),
     reviews: reviews.map((r, i) => ({
       id: String(r.id ?? `${id}-${i}`),
+      platform: "TripAdvisor" as const,
       author: r.user?.username?.trim() || "A Tripadvisor member",
       authorUrl: "",
       authorPhoto: web(r.user?.avatar_url?.url),
       stars: stars(r.rating),
-      when: dateLabel(r.publish_ts, true),
-      visited: dateLabel(r.travel_date),
+      at: timestamp(r.publish_ts),
+      visited: monthLabel(r.travel_date),
       title: pick(r.title),
       text: pick(r.text).slice(0, 5_000),
       url: web(r.url) || url,

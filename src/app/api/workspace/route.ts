@@ -1,7 +1,7 @@
 import { getSession } from "@/lib/auth";
 import { sql } from "@/lib/db";
 
-// The signed-in account's restaurant: profile, connections and review desk.
+// The signed-in account's restaurant: listing IDs, brand voice edits and pasted reviews.
 // The demo keeps its state in the browser instead, so this is for real accounts only.
 
 const MAX_BYTES = 1_000_000;
@@ -33,7 +33,7 @@ export async function PUT(req: Request) {
   } catch {
     return Response.json({ error: "Not valid JSON." }, { status: 400 });
   }
-  if (!state || typeof state !== "object" || (state as { v?: unknown }).v !== 2) {
+  if (!state || typeof state !== "object" || (state as { v?: unknown }).v !== 3) {
     return Response.json({ error: "Unexpected data." }, { status: 400 });
   }
   await sql`

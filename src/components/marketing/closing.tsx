@@ -10,12 +10,12 @@ export function ClosingCta() {
             Answer tonight&rsquo;s reviews before the chairs go up.
           </h2>
           <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
-            <Link
+            <a
               href="/demo"
               className="rounded-lg bg-linen px-6 py-3 text-body font-semibold text-night transition hover:bg-white"
             >
               Try the live demo
-            </Link>
+            </a>
           </div>
       </div>
     </section>
@@ -45,9 +45,9 @@ export function SiteFooter() {
         </nav>
       </div>
       <p className="mt-8 max-w-[31rem] text-small leading-relaxed text-smoke-2">
-        A prototype built for a Hult International Business School assignment. Petit Comptoir is a fictional
-        restaurant; platform connections are simulated. Google, Tripadvisor, Yelp and OpenTable are trademarks of
-        their owners and are shown only to name the platforms; Front of House is not affiliated with them.
+        A prototype built for a Hult International Business School assignment. The demo shows real public reviews from
+        Google and Tripadvisor. Front of House is not affiliated with them or with any restaurant shown, and nothing is
+        posted. Their names and logos are trademarks of their owners.
       </p>
     </footer>
   );

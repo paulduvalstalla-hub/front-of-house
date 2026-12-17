@@ -10,7 +10,6 @@ const LEVEL: Record<Risk, StatusLevel> = {
   escalate: "hold",
 };
 
-/** Labels name the restaurant's own owner (e.g. "Hold for Julien"). */
 export function riskMeta(risk: Risk, owner: string) {
   const labels: Record<Risk, { label: string; short: string }> = {
     ready: { label: "Ready to post", short: "Ready" },

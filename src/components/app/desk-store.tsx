@@ -12,160 +12,101 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { DEMO_REVIEWS, PLATFORMS, reviewPrompt, type DemoReview, type Platform } from "@/lib/demo-reviews";
-import { LIVE_REVIEWS } from "@/lib/live-reviews";
-import type { Account } from "@/lib/session";
+import { withEdits } from "@/lib/knowledge";
+import { post } from "@/lib/real/client";
+import { DEMO_LISTINGS, REAL_SOURCES, listingProfile, type RealRestaurant, type RealSource } from "@/lib/real/types";
 import type { ReplyDraft } from "@/lib/reply-tool";
-import { RESTAURANT_PROFILE } from "@/lib/restaurant-profile";
-import { SAMPLE_WORKSPACE, type Answers, type Workspace } from "@/lib/workspace";
+import { fingerprint, reviewPrompt, type Review } from "@/lib/reviews";
+import type { Account } from "@/lib/session";
+import { agentBody } from "@/lib/workspace";
+
+/*
+ * The desk: one real restaurant, its reviews from Google and Tripadvisor, and the agent's drafts.
+ * What the sites send lives in this page's memory only and is fetched again on every visit (their
+ * terms). What is saved is the restaurant's listing IDs and the person's own work: brand voice
+ * edits, pasted reviews, and which reviews are marked as replied.
+ */
 
 export type DeskTools = { fileReply: { input: ReplyDraft; output: { status: string } } };
 export type DeskMessage = UIMessage<never, UIDataTypes, DeskTools>;
 
-export type ReviewStatus = "new" | "drafted" | "with-owner" | "replied";
 export type ReviewRecord = {
-  status: ReviewStatus;
+  status: "new" | "drafted" | "replied";
   draft?: ReplyDraft;
   /** A plain-text answer from the agent (e.g. a refusal or a question). */
   note?: string;
-  posted?: string;
-  postedAt?: number;
+  /** The reply as the person left it when they marked the review as replied. */
+  reply?: string;
+  repliedAt?: number;
   error?: string;
-  /** When the agent finished the first draft, and how long it took. */
-  draftedAt?: number;
+  /** How long the first draft took. */
   draftMs?: number;
-  /** Autopilot will post the draft at this time unless someone steps in. */
-  autoPostAt?: number;
-  /** Someone stopped Autopilot on this review; it now waits for a person. */
-  autoPostHeld?: boolean;
-  postedBy?: "autopilot" | "manager";
 };
 
-/** Something the agent did or saw, shown as a notification. */
-export type DeskEvent = {
-  key: number;
-  kind: "arrived" | "posted" | "held";
-  reviewId: string;
-  at: number;
-};
+export type Listings = Partial<Record<RealSource, string>>;
 
-type Persisted = {
-  v: 2;
-  /** null until the restaurant is chosen: onboarding or the sample. */
-  workspace: Workspace | null;
-  answers?: Answers;
-  connections: Record<Platform, boolean>;
+export type ListingState =
+  | { status: "loading" }
+  | { status: "ready"; restaurant: RealRestaurant; at: number }
+  | { status: "error"; error: string };
+
+type DeskState = {
+  v: 3;
+  /** The restaurant's page on each site, by ID. Empty until one is chosen. */
+  listings: Listings;
+  /** Sections of the knowledge file the person rewrote, by title. */
+  voice: Record<string, string>;
+  /** Reviews pasted by hand. */
+  pasted: Review[];
+  /** One record per review. Only the pasted ones are saved. */
   records: Record<string, ReviewRecord>;
-  customReviews: DemoReview[];
-  profile: string;
+  /** Reviews from the sites marked as replied: a one-way code and the time, never the review. */
+  replied: Record<string, number>;
   drafts: number;
   trialStartedAt: number;
-  /** Set by onboarding when it hands over reviews to draft on arrival in the inbox. */
-  autoTriage?: boolean;
-  /** The agent drafts every new review as it lands. */
-  agentOn?: boolean;
-  /** Autopilot posts Ready replies to 4- and 5-star reviews after a short countdown. */
-  autoPost?: boolean;
-  /** Next review in the sample restaurant's live feed, and the ones that have arrived. */
-  liveIndex?: number;
-  arrivals?: { id: string; at: number }[];
 };
 
-/** Each demo visit keeps its own copy of the sample restaurant in the browser under this prefix. */
+/** Each demo visit keeps its own work in the browser under this prefix. */
 const DEMO_KEY_PREFIX = "foh-demo-";
 /** How long the desk waits after a change before saving it to the account. */
 const SAVE_DELAY_MS = 1_200;
 const TRIAL_DAYS = 14;
 const CONCURRENCY = 3;
-/** Seconds a Ready reply waits before Autopilot posts it, so a person can stop it. */
-export const AUTO_POST_SECONDS = 12;
-/** Autopilot only posts on its own for reviews with at least this many stars. */
-export const AUTO_POST_MIN_STARS = 4;
-/**
- * …and only when the agent itself read the guest's mood as positive. Added on 27 Nov 2026 after
- * the hidden-risk test: a sarcastic "5-star" complaint was marked Ready 4 of 5 times, though the
- * agent rated its sentiment negative every time (test-runs/v3-autopilot-risk-x5.txt). The system
- * prompt is unchanged; this is a check in code on the agent's own answer.
- */
-export const AUTO_POST_SENTIMENT = "positive";
-
-/** Whether a first draft is safe for Autopilot to post on its own (the person-in-charge checks come on top). */
-export function autopilotMayPost(draft: Pick<ReplyDraft, "risk" | "sentiment">, stars: number | undefined) {
-  return draft.risk === "ready" && draft.sentiment === AUTO_POST_SENTIMENT && (stars ?? 0) >= AUTO_POST_MIN_STARS;
-}
-const FIRST_ARRIVAL_MS = 8_000;
-const LIVE_BY_ID = new Map(LIVE_REVIEWS.map((r) => [r.id, r]));
-
-function sampleRecords(now: number) {
-  const records: Record<string, ReviewRecord> = {};
-  for (const r of DEMO_REVIEWS) {
-    records[r.id] = r.pastReply
-      ? { status: "replied", posted: r.pastReply, postedAt: now - (r.hoursAgo - 3) * 3_600_000 }
-      : { status: "new" };
-  }
-  return records;
-}
-
-const defaultConnections = () =>
-  Object.fromEntries(PLATFORMS.map((p) => [p.id, p.initiallyConnected])) as Record<Platform, boolean>;
 
 /** `now` is 0 on the server's first render; the browser passes the real clock. */
-function initialState(now = 0): Persisted {
-  return {
-    v: 2,
-    workspace: null,
-    connections: defaultConnections(),
-    records: sampleRecords(now),
-    customReviews: [],
-    profile: RESTAURANT_PROFILE,
-    drafts: 0,
-    trialStartedAt: now - 2 * 86_400_000,
-    agentOn: true,
-    autoPost: true,
-    liveIndex: 0,
-    arrivals: [],
-  };
+function emptyState(now = 0, listings: Listings = {}): DeskState {
+  return { v: 3, listings: { ...listings }, voice: {}, pasted: [], records: {}, replied: {}, drafts: 0, trialStartedAt: now };
 }
 
-/** A fresh copy of the sample restaurant, as the demo opens it. */
-function sampleState(now: number): Persisted {
-  return { ...initialState(now), workspace: SAMPLE_WORKSPACE };
+/** Saved state over the defaults. Anything saved before real restaurants (v1, v2) starts afresh. */
+function revive(saved: unknown, base: DeskState): DeskState {
+  const s = saved as Partial<DeskState> | null;
+  return s && s.v === 3 ? { ...base, ...s } : base;
 }
 
-/** Merges saved state over the defaults, so fields added later get a value. */
-function revive(parsed: (Omit<Partial<Persisted>, "v"> & { v: number }) | null, base: Persisted): Persisted {
-  if (!parsed || parsed.v !== 2) return base;
-  return {
-    ...base,
-    ...parsed,
-    records: { ...base.records, ...parsed.records },
-    connections: { ...base.connections, ...parsed.connections },
-  } as Persisted;
+/** What may be kept: everything except the reviews and drafts that came from the sites. */
+function toSave(s: DeskState) {
+  const records = Object.fromEntries(s.pasted.flatMap((r) => (s.records[r.id] ? [[r.id, s.records[r.id]]] : [])));
+  return JSON.stringify({ ...s, records });
 }
 
-function loadDemo(key: string, now: number): Persisted {
+function loadDemo(key: string, now: number): DeskState {
+  const base = emptyState(now, DEMO_LISTINGS);
   try {
-    // Older demo visits (and the pre-accounts "foh-demo-v1") are left over: clear them.
+    // Older demo visits are left over: clear them.
     for (let i = window.localStorage.length - 1; i >= 0; i--) {
       const k = window.localStorage.key(i);
       if (k?.startsWith(DEMO_KEY_PREFIX) && k !== key) window.localStorage.removeItem(k);
     }
     const raw = window.localStorage.getItem(key);
-    return raw ? revive(JSON.parse(raw), sampleState(now)) : sampleState(now);
+    return raw ? revive(JSON.parse(raw), base) : base;
   } catch {
-    return sampleState(now);
+    return base;
   }
 }
 
-/** A live-feed review that has arrived, with its arrival time. */
-function liveReview(id: string, s: Persisted): DemoReview | undefined {
-  const r = LIVE_BY_ID.get(id);
-  const arrival = s.arrivals?.find((a) => a.id === id);
-  return r && arrival ? { ...r, receivedAt: arrival.at } : undefined;
-}
-
 /** The latest fileReply draft or plain-text answer in an assistant message. */
-export function readAssistant(message: DeskMessage): { draft?: ReplyDraft; text?: string } {
+function readAssistant(message: DeskMessage): { draft?: ReplyDraft; text?: string } {
   let draft: ReplyDraft | undefined;
   let text = "";
   for (const part of message.parts) {
@@ -179,55 +120,48 @@ export function readAssistant(message: DeskMessage): { draft?: ReplyDraft; text?
 
 type DeskContextValue = {
   ready: boolean;
-  /** Who is signed in: a real account, or a demo visit of the sample restaurant. */
+  /** Who is signed in: a real account, or a demo visit. */
   account: Account;
-  /** Set when a real account's restaurant couldn't be loaded. */
+  /** The review sites this server has a key for. */
+  sources: RealSource[];
+  /** Set when a real account's desk couldn't be loaded. */
   loadError: string | null;
   retryLoad: () => void;
   /** Saving to the account: idle until something changes. Always "idle" in the demo. */
   saveStatus: "idle" | "saving" | "saved" | "error";
   /** Saves any change still waiting on the timer (before signing out). */
   flushSave: () => Promise<void>;
-  /** The restaurant being worked for (the sample until one is chosen). */
-  workspace: Workspace;
-  hasWorkspace: boolean;
-  answers?: Answers;
-  reviews: DemoReview[];
+
+  /** False until a restaurant is chosen. */
+  hasRestaurant: boolean;
+  /** The restaurant being worked for, once its listing has arrived. */
+  restaurant: RealRestaurant | undefined;
+  listings: Partial<Record<RealSource, ListingState>>;
+  /** Starts the desk over with another restaurant. */
+  chooseRestaurant: (source: RealSource, id: string) => void;
+  /** Adds the same restaurant's page on another site. */
+  connect: (source: RealSource, id: string) => void;
+  disconnect: (source: RealSource) => void;
+  retryListing: (source: RealSource) => void;
+
+  reviews: Review[];
   records: Record<string, ReviewRecord>;
-  connections: Record<Platform, boolean>;
-  profile: string;
-  drafts: number;
-  trialDaysLeft: number;
-  triage: { running: boolean; done: number; total: number };
-  agentOn: boolean;
-  autoPost: boolean;
-  setAgentOn: (on: boolean) => void;
-  setAutoPost: (on: boolean) => void;
-  /** Stop Autopilot posting this review; it waits for a person instead. */
-  holdAutoPost: (id: string) => void;
-  /** Reviews still to come in the live feed (sample restaurant only). */
-  liveRemaining: number;
-  events: DeskEvent[];
-  dismissEvent: (key: number) => void;
-  /** A review a notification asked the inbox to open. */
-  focusId: string | null;
-  focusReview: (id: string | null) => void;
   drafting: Record<string, boolean>;
   getChat: (id: string) => Chat<DeskMessage>;
   draftReview: (id: string) => Promise<void>;
-  triageAll: () => Promise<void>;
-  approve: (id: string, reply: string) => void;
-  findReview: (id: string) => DemoReview | undefined;
-  sendToOwner: (id: string) => void;
+  markReplied: (id: string, reply: string) => void;
   reopen: (id: string) => void;
-  connect: (p: Platform) => void;
-  disconnect: (p: Platform) => void;
-  setProfile: (profile: string) => void;
-  addReview: (r: Omit<DemoReview, "id" | "hoursAgo">) => string;
-  finishOnboarding: (ws: Workspace, answers: Answers, profile: string, autoTriage: boolean) => void;
-  autoTriage: boolean;
-  clearAutoTriage: () => void;
-  resetDemo: () => void;
+  addReview: (r: Pick<Review, "platform" | "author" | "stars" | "text">) => string;
+
+  /** The knowledge file sent with every draft: the listing plus the person's edits. */
+  profile: string;
+  voice: Record<string, string>;
+  setVoice: (title: string, body: string | null) => void;
+
+  drafts: number;
+  trialDaysLeft: number;
+  /** The demo goes back to how it opened; an account chooses its restaurant again. */
+  startOver: () => void;
 };
 
 const DeskContext = createContext<DeskContextValue | null>(null);
@@ -238,39 +172,41 @@ export function useDesk() {
   return ctx;
 }
 
-export function DeskProvider({ children, account }: { children: ReactNode; account: Account }) {
-  const [state, setState] = useState<Persisted>(() => initialState(0));
+export function DeskProvider({
+  children,
+  account,
+  sources,
+}: {
+  children: ReactNode;
+  account: Account;
+  sources: RealSource[];
+}) {
+  const [state, setState] = useState<DeskState>(() => emptyState());
   const [ready, setReady] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [saveStatus, setSaveStatus] = useState<DeskContextValue["saveStatus"]>("idle");
-  const lastSaved = useRef<string | null>(null);
-  const demoKey = account.kind === "demo" ? `${DEMO_KEY_PREFIX}${account.id}` : null;
-  const [triage, setTriage] = useState({ running: false, done: 0, total: 0 });
+  const [listings, setListings] = useState<Partial<Record<RealSource, ListingState>>>({});
   const [drafting, setDrafting] = useState<Record<string, boolean>>({});
   const [now, setNow] = useState(0);
-  const [events, setEvents] = useState<DeskEvent[]>([]);
-  const [focusId, setFocusId] = useState<string | null>(null);
-  const [arrivalTick, setArrivalTick] = useState(0);
-  const eventKey = useRef(0);
+  const demoKey = account.kind === "demo" ? `${DEMO_KEY_PREFIX}${account.id}` : null;
+
+  const lastSaved = useRef<string | null>(null);
+  const pendingSave = useRef<string | null>(null);
   const startedAt = useRef(new Map<string, number>());
   const chats = useRef(new Map<string, Chat<DeskMessage>>());
   // Reviews with a draft request in flight, so one review is never sent twice at once.
   const inFlight = useRef(new Set<string>());
-  const stateRef = useRef(state);
-
-  useEffect(() => {
-    stateRef.current = state;
-  }, [state]);
+  // The listing last asked for on each site, so a slow answer for another one is ignored.
+  const requested = useRef(new Map<RealSource, string>());
 
   // Load after mount, so server and client render the same first frame. The demo reads this
-  // browser's copy of the sample restaurant; a real account fetches its restaurant from the server.
+  // browser's copy; a real account fetches its desk from the server.
   useEffect(() => {
     const clock = Date.now();
     if (demoKey) {
-      const loaded = loadDemo(demoKey, clock);
       // eslint-disable-next-line react-hooks/set-state-in-effect -- one-time hydration from localStorage
-      setState(loaded);
+      setState(loadDemo(demoKey, clock));
       setNow(clock);
       setReady(true);
       return;
@@ -289,15 +225,14 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
         const data = (await res.json()) as { state: unknown; createdAt: number };
         if (cancelled) return;
         // A new account's trial starts the day it was created.
-        const base = { ...initialState(clock), trialStartedAt: data.createdAt || clock };
-        const loaded = revive(data.state as Parameters<typeof revive>[0], base);
-        lastSaved.current = JSON.stringify(loaded);
+        const loaded = revive(data.state, emptyState(data.createdAt || clock));
+        lastSaved.current = toSave(loaded);
         setState(loaded);
         setNow(clock);
         setLoadError(null);
         setReady(true);
       } catch {
-        if (!cancelled) setLoadError("Front of House couldn't load your restaurant. Check your connection and try again.");
+        if (!cancelled) setLoadError("Front of House couldn't open your desk. Check your connection and try again.");
       }
     })();
     return () => {
@@ -305,7 +240,6 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
     };
   }, [demoKey, loadAttempt]);
 
-  const pendingSave = useRef<string | null>(null);
   const saveToAccount = useCallback(async (json: string) => {
     if (json === lastSaved.current) return;
     setSaveStatus("saving");
@@ -328,7 +262,7 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
   // Save: the demo to this browser at once; a real account to the server, a moment after the last change.
   useEffect(() => {
     if (!ready) return;
-    const json = JSON.stringify(state);
+    const json = toSave(state);
     if (demoKey) {
       try {
         window.localStorage.setItem(demoKey, json);
@@ -353,24 +287,75 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
     };
   }, [state, ready, demoKey, saveToAccount]);
 
+  // Fetch a listing and its reviews, live from the site.
+  const loadListing = useCallback(async (source: RealSource, id: string) => {
+    requested.current.set(source, id);
+    setListings((l) => ({ ...l, [source]: { status: "loading" } }));
+    let next: ListingState;
+    try {
+      const { restaurant } = await post<{ restaurant: RealRestaurant }>("/api/real/place", { source, id });
+      next = { status: "ready", restaurant, at: Date.now() };
+    } catch (e) {
+      next = { status: "error", error: (e as Error).message };
+    }
+    if (requested.current.get(source) !== id) return;
+    if (next.status === "ready") {
+      const { reviews } = next.restaurant;
+      setState((s) => {
+        const records = { ...s.records };
+        for (const r of reviews) {
+          const repliedAt = s.replied[fingerprint(r.id)];
+          records[r.id] ??= repliedAt ? { status: "replied", repliedAt } : { status: "new" };
+        }
+        return { ...s, records };
+      });
+    }
+    setListings((l) => ({ ...l, [source]: next }));
+  }, []);
+
+  useEffect(() => {
+    if (!ready) return;
+    for (const source of REAL_SOURCES) {
+      const id = state.listings[source];
+      if (id && requested.current.get(source) !== id) void loadListing(source, id);
+    }
+  }, [ready, state.listings, loadListing]);
+
+  const open = REAL_SOURCES.flatMap((s) => {
+    const l = listings[s];
+    return state.listings[s] && l?.status === "ready" ? [l.restaurant] : [];
+  });
+  // Google's listing has the hours and phone number more often, so it leads when there are both.
+  const restaurant: RealRestaurant | undefined = open[0];
+  const settled = REAL_SOURCES.every((s) => !state.listings[s] || ["ready", "error"].includes(listings[s]?.status ?? ""));
+
+  const profile = useMemo(
+    () => (restaurant ? withEdits(listingProfile(restaurant), state.voice) : ""),
+    [restaurant, state.voice],
+  );
+
+  const reviews = useMemo(() => {
+    const fromSites = REAL_SOURCES.flatMap((s) => {
+      const l = listings[s];
+      return state.listings[s] && l?.status === "ready" ? l.restaurant.reviews : [];
+    });
+    return [...state.pasted, ...fromSites].sort((a, b) => b.at - a.at);
+  }, [state.pasted, state.listings, listings]);
+
+  // The latest values, for code that runs later than the render it was made in.
+  const latest = useRef({ state, reviews, profile, name: "" });
+  useEffect(() => {
+    latest.current = { state, reviews, profile, name: restaurant?.name ?? "" };
+  }, [state, reviews, profile, restaurant]);
+
   const patchRecord = useCallback((id: string, patch: Partial<ReviewRecord>) => {
-    setState((s) => ({ ...s, records: { ...s.records, [id]: { ...s.records[id], ...patch } } }));
+    setState((s) => ({ ...s, records: { ...s.records, [id]: { ...(s.records[id] ?? { status: "new" }), ...patch } } }));
   }, []);
 
-  const pushEvent = useCallback((kind: DeskEvent["kind"], reviewId: string) => {
-    eventKey.current += 1;
-    const event = { key: eventKey.current, kind, reviewId, at: Date.now() };
-    setEvents((e) => [...e.slice(-5), event]);
-  }, []);
-
-  // Reviews added this render cycle, so they can be drafted before state commits.
-  const justAdded = useRef(new Map<string, DemoReview>());
+  // Reviews pasted this render cycle, so they can be drafted before state commits.
+  const justAdded = useRef(new Map<string, Review>());
   const findReview = useCallback(
-    (id: string) =>
-      justAdded.current.get(id) ??
-      stateRef.current.customReviews.find((r) => r.id === id) ??
-      liveReview(id, stateRef.current) ??
-      DEMO_REVIEWS.find((r) => r.id === id),
+    (id: string) => justAdded.current.get(id) ?? latest.current.reviews.find((r) => r.id === id),
     [],
   );
 
@@ -379,10 +364,10 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
       const existing = chats.current.get(id);
       if (existing) return existing;
       const review = findReview(id);
-      const record = stateRef.current.records[id];
+      const draft = latest.current.state.records[id]?.draft;
       // Rebuild the conversation from a saved draft so revisions keep their context after a reload.
       const seed: DeskMessage[] =
-        review && record?.draft
+        review && draft
           ? [
               { id: `${id}-u0`, role: "user", parts: [{ type: "text", text: reviewPrompt(review) }] },
               {
@@ -393,7 +378,7 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
                     type: "tool-fileReply",
                     toolCallId: `${id}-call0`,
                     state: "output-available",
-                    input: record.draft,
+                    input: draft,
                     output: { status: "Shown to the manager for review." },
                   },
                 ],
@@ -405,37 +390,16 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
         messages: seed,
         transport: new DefaultChatTransport({
           api: "/api/chat",
-          body: () => {
-            const s = stateRef.current;
-            const ws = s.workspace;
-            return ws?.mode === "custom"
-              ? { profile: s.profile, workspace: { manager: ws.manager, role: ws.role, restaurant: ws.restaurant } }
-              : { profile: s.profile };
-          },
+          body: () => agentBody(latest.current.profile, latest.current.name),
         }),
         onFinish: ({ message }) => {
+          // The restaurant was changed while this was being written: the draft belongs to nobody.
+          if (chats.current.get(id) !== chat) return;
           const { draft, text } = readAssistant(message);
-          const at = Date.now();
           const started = startedAt.current.get(id);
-          const s0 = stateRef.current;
-          const prev0 = s0.records[id];
-          // Looked up now, not when the chat was created: a review that just arrived may not have been known then.
-          const reviewNow = findReview(id);
-          const firstDraft = !!draft && !prev0?.draft;
-          // Autopilot posts only a first draft the agent marked Ready, for a 4- or 5-star review
-          // whose mood it read as positive, and only while nobody has stepped in on this review.
-          const autoPost =
-            firstDraft &&
-            autopilotMayPost(draft, reviewNow?.stars) &&
-            (s0.agentOn ?? true) &&
-            (s0.autoPost ?? true) &&
-            prev0?.status !== "replied" &&
-            prev0?.status !== "with-owner" &&
-            !prev0?.autoPostHeld;
+          const took = started ? Date.now() - started : undefined;
           setState((s) => {
             const prev = s.records[id] ?? { status: "new" as const };
-            const status: ReviewStatus =
-              prev.status === "replied" || prev.status === "with-owner" ? prev.status : draft ? "drafted" : prev.status;
             return {
               ...s,
               drafts: s.drafts + (draft ? 1 : 0),
@@ -443,25 +407,24 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
                 ...s.records,
                 [id]: {
                   ...prev,
-                  status,
+                  status: prev.status === "new" && draft ? "drafted" : prev.status,
                   draft: draft ?? prev.draft,
                   note: draft ? undefined : text,
                   error: undefined,
-                  draftedAt: firstDraft ? at : prev.draftedAt,
-                  draftMs: firstDraft && started ? at - started : prev.draftMs,
-                  autoPostAt: autoPost ? at + AUTO_POST_SECONDS * 1000 : draft ? undefined : prev.autoPostAt,
+                  draftMs: draft && !prev.draft ? took : prev.draftMs,
                 },
               },
             };
           });
-          if (firstDraft && draft.risk === "escalate") pushEvent("held", id);
         },
-        onError: () => patchRecord(id, { error: "Front of House couldn't reach the model. Try again." }),
+        onError: () => {
+          if (chats.current.get(id) === chat) patchRecord(id, { error: "Front of House couldn't reach the model. Try again." });
+        },
       });
       chats.current.set(id, chat);
       return chat;
     },
-    [patchRecord, findReview, pushEvent],
+    [patchRecord, findReview],
   );
 
   const draftReview = useCallback(
@@ -485,58 +448,12 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
     [getChat, patchRecord, findReview],
   );
 
-  const workspace = state.workspace ?? SAMPLE_WORKSPACE;
-  const reviews = useMemo(() => {
-    if (workspace.mode !== "sample") return state.customReviews;
-    const live = (state.arrivals ?? []).flatMap((a) => {
-      const r = LIVE_BY_ID.get(a.id);
-      return r && state.connections[r.platform] ? [{ ...r, receivedAt: a.at }] : [];
-    });
-    const sample = DEMO_REVIEWS.filter((r) => state.connections[r.platform]);
-    return [...state.customReviews, ...live, ...sample];
-  }, [state.connections, state.customReviews, state.arrivals, workspace.mode]);
-
-  const agentOn = state.agentOn ?? true;
-  const autoPostOn = state.autoPost ?? true;
-  const sampleMode = state.workspace?.mode === "sample";
-  const liveIndex = state.liveIndex ?? 0;
-
-  // The live feed: while the dashboard is open, the sample restaurant keeps getting reviews
-  // on its connected platforms. Paused while the tab is hidden, so nothing piles up unseen.
+  // The agent: every new review is drafted as soon as it is here, a few at a time. It waits for
+  // every site to answer first, so all the drafts are written from the same knowledge file.
   useEffect(() => {
-    if (!ready || !sampleMode) return;
-    const s = stateRef.current;
-    let idx = liveIndex;
-    while (idx < LIVE_REVIEWS.length && !s.connections[LIVE_REVIEWS[idx].platform]) idx++;
-    if (idx >= LIVE_REVIEWS.length) return;
-    const delay = (s.arrivals ?? []).length === 0 ? FIRST_ARRIVAL_MS : 20_000 + Math.random() * 15_000;
+    if (!ready || !settled || !profile) return;
     const timer = window.setTimeout(() => {
-      if (document.hidden) {
-        setArrivalTick((t) => t + 1);
-        return;
-      }
-      const review = LIVE_REVIEWS[idx];
-      const at = Date.now();
-      setState((cur) =>
-        (cur.liveIndex ?? 0) !== liveIndex
-          ? cur
-          : {
-              ...cur,
-              liveIndex: idx + 1,
-              arrivals: [{ id: review.id, at }, ...(cur.arrivals ?? [])],
-              records: { ...cur.records, [review.id]: { status: "new" } },
-            },
-      );
-      pushEvent("arrived", review.id);
-    }, delay);
-    return () => window.clearTimeout(timer);
-  }, [ready, sampleMode, liveIndex, arrivalTick, pushEvent]);
-
-  // The agent: every new review is drafted as soon as it lands, a few at a time.
-  useEffect(() => {
-    if (!ready || !agentOn) return;
-    const timer = window.setTimeout(() => {
-      const recs = stateRef.current.records;
+      const recs = latest.current.state.records;
       const pending = reviews
         .filter((r) => {
           const rec = recs[r.id];
@@ -544,68 +461,25 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
         })
         .slice(0, Math.max(0, CONCURRENCY - inFlight.current.size));
       for (const r of pending) void draftReview(r.id);
-    }, 900);
+    }, 250);
     return () => window.clearTimeout(timer);
-  }, [ready, agentOn, reviews, state.records, drafting, draftReview]);
+  }, [ready, settled, profile, reviews, state.records, drafting, draftReview]);
 
-  // Autopilot: post each scheduled reply when its countdown ends.
-  useEffect(() => {
-    const timers: number[] = [];
-    for (const [id, rec] of Object.entries(state.records)) {
-      if (!rec.autoPostAt || rec.status !== "drafted" || !rec.draft) continue;
-      timers.push(
-        window.setTimeout(() => {
-          const cur = stateRef.current.records[id];
-          if (!cur?.autoPostAt || cur.status !== "drafted" || !cur.draft || inFlight.current.has(id)) return;
-          setState((s) => {
-            const r = s.records[id];
-            if (!r?.autoPostAt || r.status !== "drafted" || !r.draft) return s;
-            return {
-              ...s,
-              records: {
-                ...s.records,
-                [id]: { ...r, status: "replied", posted: r.draft.reply, postedAt: Date.now(), postedBy: "autopilot", autoPostAt: undefined },
-              },
-            };
-          });
-          pushEvent("posted", id);
-        }, Math.max(0, rec.autoPostAt - Date.now())),
-      );
-    }
-    return () => timers.forEach((t) => window.clearTimeout(t));
-  }, [state.records, pushEvent]);
-
-  /** Cancels every pending Autopilot post: they become drafts waiting for a person. */
-  const cancelScheduled = (s: Persisted): Persisted["records"] =>
-    Object.fromEntries(
-      Object.entries(s.records).map(([id, r]) => [id, r.autoPostAt ? { ...r, autoPostAt: undefined, autoPostHeld: true } : r]),
-    );
-
-  const triageAll = useCallback(async () => {
-    const queue = reviews.filter((r) => {
-      const rec = stateRef.current.records[r.id];
-      return rec?.status === "new" && !rec.draft;
-    });
-    if (queue.length === 0) return;
-    setTriage({ running: true, done: 0, total: queue.length });
-    let next = 0;
-    const worker = async () => {
-      while (next < queue.length) {
-        const r = queue[next++];
-        try {
-          await draftReview(r.id);
-        } finally {
-          setTriage((t) => ({ ...t, done: t.done + 1 }));
-        }
-      }
-    };
-    await Promise.all(Array.from({ length: Math.min(CONCURRENCY, queue.length) }, worker));
-    setTriage((t) => ({ ...t, running: false }));
-  }, [reviews, draftReview]);
+  /** Forgets everything in memory about the restaurant that was open. */
+  function clearDesk() {
+    const open = [...chats.current.values()];
+    chats.current.clear();
+    open.forEach((c) => void c.stop());
+    startedAt.current.clear();
+    justAdded.current.clear();
+    requested.current.clear();
+    setListings({});
+  }
 
   const value: DeskContextValue = {
     ready,
     account,
+    sources,
     loadError,
     retryLoad: () => {
       setLoadError(null);
@@ -615,91 +489,71 @@ export function DeskProvider({ children, account }: { children: ReactNode; accou
     flushSave: async () => {
       if (!demoKey && pendingSave.current) await saveToAccount(pendingSave.current);
     },
-    workspace,
-    hasWorkspace: state.workspace !== null,
-    answers: state.answers,
+
+    hasRestaurant: REAL_SOURCES.some((s) => state.listings[s]),
+    restaurant,
+    listings,
+    chooseRestaurant: (source, id) => {
+      clearDesk();
+      setState((s) => ({ ...emptyState(s.trialStartedAt, { [source]: id }), drafts: s.drafts }));
+    },
+    connect: (source, id) => setState((s) => ({ ...s, listings: { ...s.listings, [source]: id } })),
+    disconnect: (source) => {
+      requested.current.delete(source);
+      setListings((l) => ({ ...l, [source]: undefined }));
+      setState((s) => ({ ...s, listings: { ...s.listings, [source]: undefined } }));
+    },
+    retryListing: (source) => {
+      const id = state.listings[source];
+      if (id) void loadListing(source, id);
+    },
+
     reviews,
     records: state.records,
-    connections: state.connections,
-    profile: state.profile,
-    drafts: state.drafts,
-    trialDaysLeft: now
-      ? Math.max(0, TRIAL_DAYS - Math.floor((now - state.trialStartedAt) / 86_400_000))
-      : TRIAL_DAYS - 2,
-    triage,
-    agentOn,
-    autoPost: autoPostOn,
-    setAgentOn: (on) =>
-      setState((s) => ({ ...s, agentOn: on, records: on ? s.records : cancelScheduled(s) })),
-    setAutoPost: (on) =>
-      setState((s) => ({ ...s, autoPost: on, records: on ? s.records : cancelScheduled(s) })),
-    holdAutoPost: (id) => {
-      if (stateRef.current.records[id]?.autoPostAt) patchRecord(id, { autoPostAt: undefined, autoPostHeld: true });
-    },
-    liveRemaining: sampleMode
-      ? LIVE_REVIEWS.slice(liveIndex).filter((r) => state.connections[r.platform]).length
-      : 0,
-    events,
-    dismissEvent: (key) => setEvents((e) => e.filter((x) => x.key !== key)),
-    focusId,
-    focusReview: setFocusId,
-    findReview,
     drafting,
     getChat,
     draftReview,
-    triageAll,
-    approve: (id, reply) =>
-      patchRecord(id, { status: "replied", posted: reply, postedAt: Date.now(), postedBy: "manager", autoPostAt: undefined }),
-    sendToOwner: (id) => patchRecord(id, { status: "with-owner", autoPostAt: undefined }),
+    markReplied: (id, reply) => {
+      const at = Date.now();
+      patchRecord(id, { status: "replied", reply, repliedAt: at });
+      setState((s) =>
+        s.pasted.some((r) => r.id === id) ? s : { ...s, replied: { ...s.replied, [fingerprint(id)]: at } },
+      );
+    },
     reopen: (id) =>
-      patchRecord(id, {
-        status: stateRef.current.records[id]?.draft ? "drafted" : "new",
-        autoPostAt: undefined,
-        autoPostHeld: true,
+      setState((s) => {
+        const replied = { ...s.replied };
+        delete replied[fingerprint(id)];
+        const prev = s.records[id];
+        return {
+          ...s,
+          replied,
+          records: { ...s.records, [id]: { ...prev, status: prev?.draft ? "drafted" : "new", repliedAt: undefined } },
+        };
       }),
-    connect: (p) => setState((s) => ({ ...s, connections: { ...s.connections, [p]: true } })),
-    disconnect: (p) => setState((s) => ({ ...s, connections: { ...s.connections, [p]: false } })),
-    setProfile: (profile) => setState((s) => ({ ...s, profile })),
     addReview: (r) => {
-      const id = `c-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
-      const review: DemoReview = { ...r, id, hoursAgo: 0, receivedAt: Date.now() };
+      const id = `pasted-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+      const review: Review = { ...r, id, at: Date.now(), authorUrl: "", authorPhoto: "", visited: "", title: "", url: "" };
       justAdded.current.set(id, review);
-      setState((s) => ({
-        ...s,
-        customReviews: [review, ...s.customReviews],
-        records: { ...s.records, [id]: { status: "new" } },
-      }));
+      setState((s) => ({ ...s, pasted: [review, ...s.pasted], records: { ...s.records, [id]: { status: "new" } } }));
       return id;
     },
-    finishOnboarding: (ws, answers, profile, autoTriage) => {
-      chats.current.clear();
-      startedAt.current.clear();
-      setEvents([]);
-      setState((s) => ({
-        ...initialState(Date.now()),
-        trialStartedAt: s.trialStartedAt,
-        workspace: ws,
-        answers,
-        profile,
-        autoTriage,
-        connections: Object.fromEntries(PLATFORMS.map((p) => [p.id, answers.platforms.includes(p.id)])) as Record<
-          Platform,
-          boolean
-        >,
-      }));
-    },
-    autoTriage: state.autoTriage ?? false,
-    clearAutoTriage: () => setState((s) => ({ ...s, autoTriage: false })),
-    resetDemo: () => {
-      chats.current.clear();
-      startedAt.current.clear();
-      setEvents([]);
-      // The demo goes back to a fresh sample inbox; an account clears its restaurant and starts onboarding again.
-      setState((s) =>
-        demoKey
-          ? { ...sampleState(Date.now()), trialStartedAt: s.trialStartedAt }
-          : { ...initialState(Date.now()), trialStartedAt: s.trialStartedAt },
-      );
+
+    profile,
+    voice: state.voice,
+    setVoice: (title, body) =>
+      setState((s) => {
+        const voice = { ...s.voice };
+        if (body === null) delete voice[title];
+        else voice[title] = body;
+        return { ...s, voice };
+      }),
+
+    drafts: state.drafts,
+    trialDaysLeft: now ? Math.max(0, TRIAL_DAYS - Math.floor((now - state.trialStartedAt) / 86_400_000)) : TRIAL_DAYS,
+    startOver: () => {
+      clearDesk();
+      setState((s) => emptyState(s.trialStartedAt, demoKey ? DEMO_LISTINGS : {}));
     },
   };
 

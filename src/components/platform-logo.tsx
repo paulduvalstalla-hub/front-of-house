@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Platform } from "@/lib/demo-reviews";
+import type { Platform } from "@/lib/reviews";
 
 /*
  * The review platforms' own marks, drawn the way review tools such as Marqii and

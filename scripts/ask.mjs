@@ -3,7 +3,10 @@
 //   node scripts/ask.mjs <baseUrl> <scenarios.json> [scenarioId ...]
 // Each scenario is { id, turns: [string, ...] }; turns are sent in order as one
 // conversation, so follow-up turns see the earlier drafts.
+// The agent works for the test restaurant in scripts/test-restaurant.json.
 import { readFileSync } from "node:fs";
+
+const { workspace, profile } = JSON.parse(readFileSync(new URL("./test-restaurant.json", import.meta.url), "utf8"));
 
 const [base = "http://localhost:3000", file = "scripts/scenarios.json", ...only] =
   process.argv.slice(2);
@@ -18,7 +21,7 @@ async function send(messages) {
   const res = await fetch(`${base}/api/chat`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ messages, workspace, profile }),
   });
   if (!res.ok) throw new Error(`${res.status} ${await res.text()}`);
   const raw = await res.text();

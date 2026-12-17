@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react";
 import { Logo, Stars } from "@/components/brand";
 import { PlatformLogo } from "@/components/platform-logo";
 import { DuskSky } from "./dusk-sky";
+import { HAPPY } from "./examples";
 import { RiskBadge } from "./risk-badge";
 
 /** The two-column frame shared by sign-in and sign-up: the form on the left, a real draft on the right. */
@@ -17,7 +18,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
           <Suspense fallback={<div className="h-[560px] w-full max-w-[400px]" />}>{children}</Suspense>
         </div>
         <p className="text-micro text-smoke-2">
-          A prototype for a Hult assignment. Petit Comptoir is fictional.
+          A prototype for a Hult assignment.
         </p>
       </div>
 
@@ -26,21 +27,17 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <div className="relative z-[3] flex h-full flex-col justify-center px-14 py-16">
           <figure className="max-w-[500px] rounded-2xl border border-line-strong bg-night/85 shadow-[0_40px_100px_-30px_rgb(0_0_0/0.85)] backdrop-blur">
             <div className="flex items-center gap-2.5 border-b border-line px-5 py-3.5">
-              <PlatformLogo platform="Google" size={18} />
-              <span className="text-small font-medium">Sarah M.</span>
-              <Stars value={5} className="text-micro" />
+              <PlatformLogo platform={HAPPY.platform} size={18} />
+              <span className="text-small font-medium">{HAPPY.author}</span>
+              <Stars value={HAPPY.stars} className="text-micro" />
               <RiskBadge risk="ready" className="ml-auto" />
             </div>
-            {/* Word for word from the live agent: test-runs/v3-product-live.txt, "happy" scenario. */}
             <blockquote className="px-5 py-5 font-serif text-lead text-linen">
-              Hi Sarah, thank you so much. Happy 60th to your mom! It means a lot that the duck confit was perfect
-              for the evening. Please tell Léa thank you from us. A candle in the crème brûlée is exactly the kind
-              of moment we love. We&rsquo;re glad the room felt cosy and the wine was a hit. We look forward to
-              welcoming you both back.
-              <span className="mt-3 block">&mdash; Camille, General Manager</span>
+              {HAPPY.reply}
+              <span className="mt-3 block">&mdash; The team at Your Restaurant</span>
             </blockquote>
             <figcaption className="border-t border-line px-5 py-3 text-micro text-smoke-2">
-              Drafted by Front of House in 3 seconds, in a test run of the live agent.
+              The live agent&rsquo;s reply to a test review, written in 3 seconds.
             </figcaption>
           </figure>
         </div>

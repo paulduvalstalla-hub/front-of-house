@@ -1,4 +1,3 @@
-import Link from "next/link";
 import { DuskSky } from "./dusk-sky";
 import { HeldReview } from "./held-review";
 import "./marketing.css";
@@ -26,25 +25,25 @@ export function Hero() {
         <p
           className={`foh-rise-late mx-auto mt-7 max-w-[600px] text-lead text-smoke [text-wrap:pretty]`}
         >
-          Front of House reads every review from Google, Tripadvisor, Yelp and OpenTable, drafts a reply in your
-          restaurant&rsquo;s voice, and holds the risky ones until the owner has seen them.
+          Front of House reads a restaurant&rsquo;s real reviews from Google and Tripadvisor, drafts a reply to each one,
+          and holds the risky ones until the owner has seen them.
         </p>
         <div className={`foh-rise-late mt-9 flex flex-wrap items-center justify-center gap-3`}>
-          <Link
+          <a
             href="/demo"
             className="rounded-lg bg-linen px-6 py-3 text-body font-semibold text-night transition hover:bg-white"
           >
             Try the live demo
-          </Link>
+          </a>
           <a
-            href="#how-it-works"
+            href="/demo?go=any"
             className="rounded-lg border border-line-strong bg-night-2/60 px-6 py-3 text-body font-medium text-linen transition hover:border-linen/40"
           >
-            See how it works
+            Try any restaurant
           </a>
         </div>
         <p className={`foh-rise-late mt-4 text-small text-smoke-2`}>
-          Opens Petit Comptoir, a sample restaurant. No account or card needed.
+          Opens the real reviews of Ellen’s Stardust Diner in New York. No account or card needed.
         </p>
 
         <div className={`foh-window-rise relative mx-auto mt-16 max-w-[1120px] sm:mt-20`}>

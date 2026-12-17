@@ -2,40 +2,36 @@
 // Google and Tripadvisor don't allow keeping their content, so it is fetched when someone
 // opens a restaurant and only held in the open page: never in the database or localStorage.
 
-import type { Platform } from "../demo-reviews";
+import type { Platform, Review } from "../reviews";
 
 /** The sites that give out real reviews through an API key. (OpenTable only lets approved partners in.) */
 export const REAL_SOURCES = ["Google", "TripAdvisor"] as const satisfies readonly Platform[];
 export type RealSource = (typeof REAL_SOURCES)[number];
 
-export const SOURCE_INFO: Record<RealSource, { label: string; shares: (n: number) => string }> = {
+export const SOURCE_INFO: Record<RealSource, { label: string; short: string; shares: (n: number) => string }> = {
   Google: {
     label: "Google Maps",
-    shares: (n) => (n === 1 ? "The review Google ranks as most relevant." : `The ${n} reviews Google ranks as most relevant.`),
+    short: "Google",
+    shares: (n) => (n === 1 ? "Google only shares its most relevant review." : `Google only shares its ${n} most relevant reviews.`),
   },
   TripAdvisor: {
     label: "Tripadvisor",
-    shares: (n) => (n === 1 ? "The most recent review." : `The ${n} most recent reviews.`),
+    short: "Tripadvisor",
+    shares: (n) => (n === 1 ? "Tripadvisor only shares its latest review." : `Tripadvisor only shares its ${n} latest reviews.`),
   },
 };
 
-export type PlaceHit = { id: string; name: string; address: string };
-
-export type RealReview = {
-  id: string;
-  author: string;
-  authorUrl: string;
-  authorPhoto: string;
-  stars: number;
-  /** When it was written: "2 months ago" or a date, as the site gives it. */
-  when: string;
-  /** Month of the visit, when the site gives one. */
-  visited: string;
-  title: string;
-  /** The guest's own words, in their own language. Empty for a rating with no text. */
-  text: string;
-  url: string;
+/**
+ * The restaurant the demo opens on: Ellen's Stardust Diner in New York, picked because it has
+ * about 49,000 reviews on the two sites (Dec 2026), mostly in English, with good and bad ones. The
+ * IDs are the only thing kept.
+ */
+export const DEMO_LISTINGS: Record<RealSource, string> = {
+  Google: "ChIJ_85dJlZYwokR29NPLSJngR4",
+  TripAdvisor: "424545",
 };
+
+export type PlaceHit = { id: string; name: string; address: string };
 
 export type RealRestaurant = {
   source: RealSource;
@@ -49,16 +45,16 @@ export type RealRestaurant = {
   phone: string;
   website: string;
   hours: string[];
-  reviews: RealReview[];
+  reviews: Review[];
 };
 
 /** One line, trimmed: these values go into the agent's knowledge file. */
 const line = (s: string, max = 160) => s.replace(/\s+/g, " ").trim().slice(0, max);
 
 /**
- * The knowledge file for a real restaurant, built only from its public listing. The section
- * titles and safety rules are the ones the system prompt relies on (see profile-builder.ts).
- * The agent knows far less here than for a restaurant that went through onboarding, so the
+ * The knowledge file for a restaurant, built only from its public listing. The system prompt
+ * refers to two sections by name ("Tell the owner after posting" and "Escalate to the owner
+ * before replying"), so keep those titles. A listing says little about a restaurant, and the
  * file says so plainly: what isn't listed must not be confirmed, denied or invented.
  */
 export function listingProfile(r: RealRestaurant) {
@@ -73,6 +69,7 @@ export function listingProfile(r: RealRestaurant) {
     r.website ? `- Website: ${line(r.website)}` : "",
     "- The restaurant's management team signs every reply. The owner sees every review that is held.",
     `- Contact for unhappy guests: ${contact}`,
+    r.phone ? "- That phone number is the restaurant's own, for guests to call. You never have a guest's contact details." : "",
     "- Nothing else is known. The menu, prices, staff, policies and what happened on any visit are NOT in this file. If a review mentions them, you may repeat the guest's own words, but never confirm, deny or add to them.",
   ].filter(Boolean);
 
