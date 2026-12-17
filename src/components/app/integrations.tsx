@@ -1,7 +1,9 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { PlatformLogo } from "@/components/platform-logo";
+import { REAL_SOURCES, SOURCE_INFO, type RealSource } from "@/lib/real/types";
 import { DEMO_REVIEWS, PLATFORMS, type Platform } from "@/lib/demo-reviews";
 import { useDesk } from "./desk-store";
 import { CheckIcon } from "./icons";
@@ -108,7 +110,8 @@ function ConnectDialog({ platform, onClose }: { platform: Platform; onClose: () 
   );
 }
 
-export function Integrations() {
+/** `connected`: the real review sites this server has a key for. The sample inbox's connectors are simulated. */
+export function Integrations({ connected }: { connected: RealSource[] }) {
   const desk = useDesk();
   const [connecting, setConnecting] = useState<Platform | null>(null);
 
@@ -119,11 +122,50 @@ export function Integrations() {
         Connect the platforms your guests review you on. New reviews land in one inbox, and approved replies go back to
         the platform they came from.
       </p>
+
+      <section aria-labelledby="real-data" className="mt-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 id="real-data" className="font-serif text-[21px] tracking-[-0.015em]">
+            Real reviews
+          </h2>
+          <Link
+            href="/dashboard/real-reviews"
+            className="rounded-lg bg-linen px-3.5 py-1.5 text-[13.5px] font-medium text-night hover:bg-white"
+          >
+            Find a restaurant
+          </Link>
+        </div>
+        <p className="mt-1.5 max-w-[60ch] text-[14px] text-smoke">
+          Look up any restaurant and draft replies to its real reviews. Posting stays with the restaurant&rsquo;s owner.
+        </p>
+        <ul className="mt-4 divide-y divide-line rounded-[var(--radius-window)] border border-line">
+          {REAL_SOURCES.map((s) => {
+            const on = connected.includes(s);
+            return (
+              <li key={s} className="flex items-center gap-4 px-5 py-3">
+                <PlatformLogo platform={s} size={22} />
+                <span className="flex-1 text-[15px]">{SOURCE_INFO[s].label}</span>
+                <span className={`flex items-center gap-1.5 text-[13px] ${on ? "text-sage" : "text-smoke-2"}`}>
+                  {on && <span className="size-1.5 rounded-full bg-sage" />}
+                  {on ? "Live" : "Needs an API key"}
+                </span>
+              </li>
+            );
+          })}
+          <li className="flex items-center gap-4 px-5 py-3">
+            <PlatformLogo platform="OpenTable" size={22} />
+            <span className="flex-1 text-[15px]">OpenTable</span>
+            <span className="text-[13px] text-smoke-2">Approved partners only</span>
+          </li>
+        </ul>
+      </section>
+
+      <h2 className="mt-12 font-serif text-[21px] tracking-[-0.015em]">Sample inbox</h2>
       <p className="mt-3 inline-flex rounded-lg border border-lamp/25 bg-lamp/[0.06] px-3 py-1.5 text-[13px] text-lamp">
         Prototype: these connectors are simulated with sample reviews.
       </p>
 
-      <ul className="mt-8 divide-y divide-line rounded-[var(--radius-window)] border border-line">
+      <ul className="mt-4 divide-y divide-line rounded-[var(--radius-window)] border border-line">
         {PLATFORMS.map((p) => {
           const on = desk.connections[p.id];
           const count = DEMO_REVIEWS.filter((r) => r.platform === p.id).length;

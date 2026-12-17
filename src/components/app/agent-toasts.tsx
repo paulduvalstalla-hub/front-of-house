@@ -1,6 +1,6 @@
 "use client";
 
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Stars } from "@/components/brand";
 import { PlatformLogo } from "@/components/platform-logo";
@@ -77,16 +77,18 @@ function Toast({ event }: { event: DeskEvent }) {
 
 /**
  * Notifications for what the agent sees and does: a review lands, a reply is posted, one is held.
+ * They are about the inbox, so they stay hidden on Real reviews, where they would look like real posts.
  * On wide screens they sit over the review list, so they never cover the reply being read.
  */
 export function AgentToasts() {
   const { events } = useDesk();
+  const hidden = usePathname().startsWith("/dashboard/real-reviews");
   const shown = events.slice(-VISIBLE).reverse();
   return (
     <ol
       aria-live="polite"
       aria-label="Notifications"
-      className="pointer-events-none fixed bottom-4 right-4 z-50 flex flex-col gap-2 lg:left-[252px] lg:right-auto"
+      className={`pointer-events-none fixed bottom-4 right-4 z-50 flex-col gap-2 lg:left-[252px] lg:right-auto ${hidden ? "hidden" : "flex"}`}
     >
       {shown.map((e) => (
         <Toast key={e.key} event={e} />

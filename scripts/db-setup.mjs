@@ -1,4 +1,4 @@
-// Creates the tables for real accounts. Safe to run more than once.
+// Creates the tables for real accounts and the counter for the review sites' APIs. Safe to run more than once.
 // Usage: node --env-file=.env.local scripts/db-setup.mjs
 import { neon } from "@neondatabase/serverless";
 
@@ -26,8 +26,17 @@ await sql`
     updated_at timestamptz NOT NULL DEFAULT now()
   )`;
 
+// Calls to the review sites (Google, Tripadvisor) per day, so the demo stays inside their free allowances.
+await sql`
+  CREATE TABLE IF NOT EXISTS api_usage (
+    day date NOT NULL,
+    kind text NOT NULL,
+    calls integer NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, kind)
+  )`;
+
 const tables = await sql`
   SELECT table_name FROM information_schema.tables
-  WHERE table_schema = 'public' AND table_name IN ('users', 'workspaces')
+  WHERE table_schema = 'public' AND table_name IN ('users', 'workspaces', 'api_usage')
   ORDER BY table_name`;
 console.log("Tables ready:", tables.map((t) => t.table_name).join(", "));

@@ -19,6 +19,12 @@ export const InboxIcon = (p: P) => (
     <path d="M2 9.5h3.2l1 1.6h3.6l1-1.6H14V12a1.5 1.5 0 0 1-1.5 1.5h-9A1.5 1.5 0 0 1 2 12Z" />
   </svg>
 );
+export const SearchIcon = (p: P) => (
+  <svg {...base} {...p}>
+    <circle cx="7" cy="7" r="4.25" />
+    <path d="m10.2 10.2 3.3 3.3" />
+  </svg>
+);
 export const ChartIcon = (p: P) => (
   <svg {...base} {...p}>
     <path d="M2.5 13.5h11" />

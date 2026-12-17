@@ -6,10 +6,11 @@ import { useState } from "react";
 import { signOut } from "@/app/actions";
 import { Logo } from "@/components/brand";
 import { useDesk } from "./desk-store";
-import { CardIcon, ChartIcon, CloseIcon, ExitIcon, InboxIcon, MenuIcon, PlugIcon, QuillIcon, VoiceIcon } from "./icons";
+import { CardIcon, ChartIcon, CloseIcon, ExitIcon, InboxIcon, MenuIcon, PlugIcon, QuillIcon, SearchIcon, VoiceIcon } from "./icons";
 
 const NAV = [
   { href: "/dashboard", label: "Inbox", icon: InboxIcon },
+  { href: "/dashboard/real-reviews", label: "Real reviews", icon: SearchIcon },
   { href: "/dashboard/quick-reply", label: "Quick reply", icon: QuillIcon },
   { href: "/dashboard/analytics", label: "Analytics", icon: ChartIcon },
   { href: "/dashboard/integrations", label: "Integrations", icon: PlugIcon },

@@ -23,7 +23,8 @@ type LooseDraft = Partial<Omit<ReplyDraft, "praised" | "problems">> & {
   problems?: (string | undefined)[];
 };
 
-function latest(messages: DeskMessage[]) {
+/** The newest draft or answer in a conversation, including one still being written. */
+export function latest(messages: DeskMessage[]) {
   for (let i = messages.length - 1; i >= 0; i--) {
     const m = messages[i];
     if (m.role !== "assistant") continue;
